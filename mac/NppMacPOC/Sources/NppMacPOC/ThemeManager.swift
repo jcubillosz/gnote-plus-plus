@@ -15,7 +15,7 @@ enum EditorTheme {
     }
 
     var xmlPath: String {
-        Bundle.module.url(forResource: bundledResourceName, withExtension: "xml")!.path
+        Bundle.appResources.url(forResource: bundledResourceName, withExtension: "xml")!.path
     }
 
     private var overlayResourceName: String {
@@ -28,7 +28,7 @@ enum EditorTheme {
     /// Estilos propios del port para lenguajes que el tema de Notepad++ no define.
     /// Se consulta después de `xmlPath`, en cascada.
     var overlayXmlPath: String {
-        Bundle.module.url(forResource: overlayResourceName, withExtension: "xml")!.path
+        Bundle.appResources.url(forResource: overlayResourceName, withExtension: "xml")!.path
     }
 }
 

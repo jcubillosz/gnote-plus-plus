@@ -16,5 +16,5 @@ import Foundation
 /// Convención: la clave es el texto en español. Si falta una traducción, se
 /// muestra el español en vez de un identificador incomprensible.
 func L(_ key: String.LocalizationValue) -> String {
-    String(localized: key, bundle: .module)
+    String(localized: key, bundle: .appResources)
 }

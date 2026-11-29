@@ -117,7 +117,7 @@ func escapeHTMLText(_ text: String) -> String {
 
 /// CSS de la preview, leído una sola vez del bundle de recursos.
 let markdownPreviewCSS: String = {
-    guard let url = Bundle.module.url(forResource: "markdown-preview", withExtension: "css"),
+    guard let url = Bundle.appResources.url(forResource: "markdown-preview", withExtension: "css"),
           let css = try? String(contentsOf: url, encoding: .utf8) else {
         // Sin la hoja de estilo el HTML sigue siendo legible, sólo que sin
         // formato — preferible a no renderizar nada.

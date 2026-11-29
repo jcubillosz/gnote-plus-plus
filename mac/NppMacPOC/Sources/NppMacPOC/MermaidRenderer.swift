@@ -78,7 +78,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
 
     private func startIfNeeded() {
         if webView == nil {
-            guard let url = Bundle.module.url(forResource: "mermaid.min", withExtension: "js", subdirectory: "mermaid"),
+            guard let url = Bundle.appResources.url(forResource: "mermaid.min", withExtension: "js", subdirectory: "mermaid"),
                   let script = try? String(contentsOf: url, encoding: .utf8) else {
                 for item in queue { store(.failed(L("No se encontró mermaid.min.js")), for: item.key) }
                 queue.removeAll()

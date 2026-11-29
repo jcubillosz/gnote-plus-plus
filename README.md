@@ -113,38 +113,11 @@ Wine, no emulation. Signed and notarized by Apple.
 
 GNote++ is not affiliated with or endorsed by Notepad++.
 
-## What's new in 1.5.0
+## What's new in 1.5.1
 
-- **Compare files** side by side, with in-line change highlights and synced
-  scrolling: against the last git commit (⌃⌘K), the saved version (⌃⇧⌘K) or
-  another tab.
-- **Built-in git**: added, modified and deleted lines in the gutter (click to
-  revert a block), file status in the file tree and inline blame (⌃⌘L). Never
-  triggers the command line tools install prompt.
-- **Command palette** (⇧⌘P) with every menu command, and **Quick Open** (⌘T)
-  with fuzzy search over open, recent and project files; `:line` and `@symbol`
-  to jump, `#` for project-wide symbols.
-- **Replace in files** (⇧⌘H) with a preview count; **find all** and **mark**
-  matches.
-- **Code snippets** that expand with Tab, with placeholder fields, and
-  built-in examples for Swift, JS/TS, Python, HTML and Markdown (⌃⌘I).
-- **Web tools**: HTML live preview, auto-close and rename of tags, Emmet
-  abbreviations (Tab), CSS color swatches with a color picker, and URL, HTML
-  entities, JWT and timestamp tools.
-- **For developers**: `.editorconfig` support, external formatters (Prettier,
-  Black, swift-format…, ⌥⇧⌘F), symbol breadcrumbs above the editor and sticky
-  scroll that keeps the current function in view.
-- **Live regular expression tester** (⌃⌘X) with groups and a warning for slow
-  patterns.
-- **CSV/TSV table view** (⌃⌘T): aligned columns, sort and copy columns, or
-  sort the file by a column.
-- **Macros** (record and play back), **column editor** (⌥⌘C), **clipboard
-  history** (⌘⇧V) and **continuous backup**: unsaved changes survive even if
-  the app quits.
-- **Collapsible outline**: fold each section, collapse or expand all, and show
-  up to a heading level.
-- Fixes: the app could hang on launch while restoring the session; the find
-  bar slid under the sidebar in narrow windows.
+- **Critical fix:** the app could quit on launch because it looked for its
+  resources (themes, languages, code outline rules) in a build folder instead
+  of inside the `.app`.
 
 [Full release history](https://jcubillosz.github.io/gnote-plus-plus/changelog/)
 
@@ -178,45 +151,16 @@ la detección de codificación (uchardet) y las definiciones de lenguajes y tema
 
 ## Descargar
 
-**[GNote++.dmg — v1.5.0](releases/v1.5.0/GNote++.dmg)** (también en
-[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.5.0)).
+**[GNote++.dmg — v1.5.1](releases/v1.5.1/GNote++.dmg)** (también en
+[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.5.1)).
 Firmado con Developer ID y notarizado por Apple — se abre sin advertencias de
 Gatekeeper.
 
-### Novedades en 1.5.0
+### Novedades en 1.5.1
 
-- **Comparar archivos** lado a lado, con los cambios marcados dentro de cada
-  línea y desplazamiento sincronizado: con la última versión de git (⌃⌘K), con
-  la versión guardada (⌃⇧⌘K) o con otra pestaña.
-- **Git integrado**: marcas de líneas agregadas, modificadas y borradas en el
-  margen (clic para restaurar un bloque), estado de cada archivo en el árbol y
-  blame en línea (⌃⌘L). Nunca muestra el aviso de instalar herramientas de
-  línea de comandos.
-- **Paleta de comandos** (⇧⌘P) con todos los comandos de los menús y **abrir
-  rápido** (⌘T) con búsqueda aproximada en archivos abiertos, recientes y del
-  proyecto; `:línea` y `@símbolo` para saltar, `#` para símbolos de todo el
-  proyecto.
-- **Reemplazar en archivos** (⇧⌘H) con recuento previo; **buscar todo** y
-  **marcar** coincidencias.
-- **Fragmentos de código** (snippets) que se expanden con Tab y campos para
-  completar, con ejemplos para Swift, JS/TS, Python, HTML y Markdown (⌃⌘I).
-- **Funciones web**: vista previa de HTML, autocierre y renombrado de
-  etiquetas, abreviaturas Emmet (Tab), muestras de color CSS con selector y
-  herramientas para URL, entidades HTML, JWT y timestamps.
-- **Para programadores**: soporte de `.editorconfig`, formateadores externos
-  (Prettier, Black, swift-format…, ⌥⇧⌘F), ruta de símbolos sobre el editor y
-  encabezado fijo con la función actual al desplazarse.
-- **Probador de expresiones regulares** en vivo (⌃⌘X), con grupos y aviso de
-  patrones lentos.
-- **Vista de tabla para CSV/TSV** (⌃⌘T): columnas alineadas, ordenar y copiar
-  columnas, u ordenar el archivo por una columna.
-- **Macros** (grabar y reproducir), **editor de columna** (⌥⌘C), **historial
-  del portapapeles** (⌘⇧V) y **respaldo continuo**: los cambios sin guardar se
-  recuperan aunque la app se cierre.
-- **Esquema plegable**: plegar cada sección, plegar o desplegar todo y
-  mostrar hasta un nivel.
-- Arreglos: la app podía quedar colgada al abrir restaurando la sesión; la
-  barra de búsqueda quedaba bajo el panel lateral con la ventana angosta.
+- **Arreglo crítico:** la app podía cerrarse al arrancar porque buscaba sus
+  recursos (temas, idiomas, esquemas de código) en una carpeta de compilación
+  en vez de dentro del `.app`.
 
 [Historial completo de versiones](https://jcubillosz.github.io/gnote-plus-plus/es/changelog/)
 

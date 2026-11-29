@@ -17,7 +17,7 @@ enum FunctionList {
         defer { cacheLock.unlock() }
         if let cached = cache[languageName] { return cached }
         let fileName = fileNameOverrides[languageName] ?? languageName
-        let rule = Bundle.module.url(forResource: fileName, withExtension: "xml", subdirectory: "functionList")
+        let rule = Bundle.appResources.url(forResource: fileName, withExtension: "xml", subdirectory: "functionList")
             .flatMap(FunctionListRule.load(from:))
         cache[languageName] = .some(rule)
         return rule

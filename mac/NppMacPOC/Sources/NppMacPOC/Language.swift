@@ -101,10 +101,10 @@ func scintillaBGRToCSSHex(_ bgr: sptr_t) -> String {
     return String(format: "#%02x%02x%02x", r, g, b)
 }
 
-private let langsXmlPath: String = Bundle.module.url(forResource: "langs.model", withExtension: "xml")!.path
+private let langsXmlPath: String = Bundle.appResources.url(forResource: "langs.model", withExtension: "xml")!.path
 // Overlay propio: lenguajes que Notepad++ no define (ver langs.mac-extra.xml). Se
 // consulta después de langsXmlPath, en cascada — upstream siempre gana si define algo.
-private let langsOverlayXmlPath: String = Bundle.module.url(forResource: "langs.mac-extra", withExtension: "xml")!.path
+private let langsOverlayXmlPath: String = Bundle.appResources.url(forResource: "langs.mac-extra", withExtension: "xml")!.path
 
 // Perfil "null": tokenizado plano, sin color propio. Usado cuando la extensión no está
 // ni en langs.model.xml ni en el overlay, o no hay estilos definidos para ese lenguaje

@@ -66,6 +66,9 @@ enum SessionBackup {
         return queue.sync { ok && failedWrites.isEmpty }
     }
 
+    /// Espera a que terminen las escrituras/borrados pendientes de la cola de fondo.
+    static func drain() { queue.sync {} }
+
     /// Solo desde el hilo principal (toca `backupSetChanged`). Sin `@MainActor` porque sus
     /// llamadores (cerrar/guardar en TabsViewModel) no están aislados y el anotado se propaga
     /// en cadena por toda la clase.

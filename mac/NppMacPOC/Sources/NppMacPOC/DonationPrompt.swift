@@ -9,6 +9,11 @@ enum DonationPrompt {
     private static let clickedKey = "donationPrompt.buttonClicked"
     private static let daysBeforeShowing = 7
 
+    /// true si la app ya había arrancado antes (consultar antes de `registerFirstLaunchIfNeeded`).
+    static var hasRecordedFirstLaunch: Bool {
+        UserDefaults.standard.object(forKey: firstLaunchKey) != nil
+    }
+
     /// Se llama una vez en el arranque de la app (NppMacPOCApp.init). Si ya
     /// existe una fecha guardada, no la pisa — debe fijarse una sola vez.
     static func registerFirstLaunchIfNeeded() {

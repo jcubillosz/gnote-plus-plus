@@ -152,7 +152,7 @@ final class GitBlame {
                     finish(Entry(head: head, lines: previous.lines))
                     return
                 }
-                GitTool.run(["blame", "--porcelain", head, "--", relative], cwd: root, timeout: Self.timeout) { result in
+                GitTool.run(["blame", "--porcelain", "--no-textconv", head, "--", relative], cwd: root, timeout: Self.timeout) { result in
                     guard case .success(let output)? = result else { finish(nil); return }
                     // Archivo fuera de HEAD: git falla y todo es "sin commitear" vía los hunks.
                     guard output.status == 0 else { finish(Entry(head: head, lines: [])); return }

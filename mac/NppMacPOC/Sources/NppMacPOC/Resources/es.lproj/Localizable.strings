@@ -660,3 +660,53 @@
 "Todos los niveles" = "Todos los niveles";
 "Hasta el nivel %lld" = "Hasta el nivel %lld";
 "Nivel %lld" = "Nivel %lld";
+
+"Sistema" = "Sistema";
+
+/* Lote 16: ajustes por pestañas */
+"General" = "General";
+"Apariencia" = "Apariencia";
+"Editor" = "Editor";
+"Git" = "Git";
+"Próximamente" = "Próximamente";
+"Idioma" = "Idioma";
+"Se aplica al reiniciar GNote++" = "Se aplica al reiniciar GNote++";
+"Reiniciar ahora" = "Reiniciar ahora";
+"Zoom" = "Zoom";
+"Zoom: %lld" = "Zoom: %lld";
+"Restablecer" = "Restablecer";
+"Escritura" = "Escritura";
+"Márgenes" = "Márgenes";
+"Guías" = "Guías";
+"Barra de formato" = "Barra de formato";
+"Ajustes de vista…" = "Ajustes de vista…";
+"Modo" = "Modo";
+"Temas" = "Temas";
+"Tema claro" = "Tema claro";
+"Tema oscuro" = "Tema oscuro";
+"Claro" = "Claro";
+"Oscuro" = "Oscuro";
+"Íconos" = "Íconos";
+"Del sistema" = "Del sistema";
+
+/* Confianza de carpeta (lote 17) */
+"Esta carpeta trae su propia versión de %@." = "Esta carpeta trae su propia versión de %@.";
+"Ejecutarla corre código del proyecto." = "Ejecutarla corre código del proyecto.";
+"Confiar en la carpeta" = "Confiar en la carpeta";
+"Usar la instalada en el sistema" = "Usar la instalada en el sistema";
+"Carpetas de confianza" = "Carpetas de confianza";
+"Ninguna" = "Ninguna";
+"Quitar" = "Quitar";
+"En estas carpetas los formateadores pueden ejecutar las herramientas que trae el proyecto (por ejemplo node_modules/.bin/prettier). Se agregan desde el aviso al formatear." = "En estas carpetas los formateadores pueden ejecutar las herramientas que trae el proyecto (por ejemplo node_modules/.bin/prettier). Se agregan desde el aviso al formatear.";
+"Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto." = "Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto.";
+"Formatear sin la configuración del proyecto" = "Formatear sin la configuración del proyecto";
+"Buscar actualizaciones…" = "Buscar actualizaciones…";
+"Actualizaciones" = "Actualizaciones";
+"Buscar actualizaciones automáticamente" = "Buscar actualizaciones automáticamente";
+"La interfaz usa los colores del tema" = "La interfaz usa los colores del tema";
+"No se puede confiar en la carpeta personal ni en la raíz del disco." = "No se puede confiar en la carpeta personal ni en la raíz del disco.";
+"No se pudo formatear sin ejecutar código del proyecto; el documento no se modificó." = "No se pudo formatear sin ejecutar código del proyecto; el documento no se modificó.";
+
+/* Lote 18: ventana Novedades */
+"Novedades de GNote++" = "Novedades de GNote++";
+"Novedades de GNote++…" = "Novedades de GNote++…";

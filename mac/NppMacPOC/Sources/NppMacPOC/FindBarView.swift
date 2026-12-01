@@ -11,6 +11,7 @@ struct FindBarView: View {
     /// Buscar todo: `true` = en todos los documentos abiertos, `false` = solo el actual.
     var onFindAll: (Bool) -> Void = { _ in }
     @FocusState private var findFieldFocused: Bool
+    @Environment(\.chromePalette) private var palette
     @State private var pendingHighlight: DispatchWorkItem?
 
     var body: some View {
@@ -42,7 +43,7 @@ struct FindBarView: View {
                     .onChange(of: find.wholeWord) { _ in scheduleHighlight() }
 
                 Text(find.statusMessage ?? (find.matchCount == 0 && !find.findText.isEmpty ? L("Sin resultados") : "\(find.currentMatchIndex)/\(find.matchCount)"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondaryTextStyle)
                     .font(.system(size: 11))
                     .lineLimit(1)
                     .frame(minWidth: 40, idealWidth: 90, alignment: .leading)
@@ -93,7 +94,7 @@ struct FindBarView: View {
             }
         }
         .padding(8)
-        .background(.regularMaterial)
+        .background(palette.raised(or: .regularMaterial))
         .cornerRadius(8)
         .shadow(radius: 4)
         .padding(.top, 8)

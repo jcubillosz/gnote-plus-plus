@@ -11,6 +11,11 @@ let package = Package(
     // una traducción. Agregar un idioma = agregar un <lang>.lproj más abajo.
     defaultLocalization: "es",
     platforms: [.macOS(.v13)],
+    dependencies: [
+        // Versión exacta: un salto de Sparkle cambia la firma del framework y los pasos de
+        // release (scripts/release_notarize.sh), así que se actualiza a mano.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
+    ],
     targets: [
         .target(
             name: "CLexilla",
@@ -104,7 +109,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "NppMacPOC",
-            dependencies: ["LexillaShim", "CUchardet", "NppDataShim", "CmarkShim", "RegexShim"],
+            dependencies: [
+                "LexillaShim", "CUchardet", "NppDataShim", "CmarkShim", "RegexShim",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
             path: "Sources/NppMacPOC",
             resources: [
                 .copy("Resources/langs.model.xml"),
@@ -117,6 +125,8 @@ let package = Package(
                 .copy("Resources/markdown-preview.css"),
                 .copy("Resources/functionList"),
                 .copy("Resources/mermaid"),
+                .copy("Resources/themes"),
+                .copy("Resources/icons"),
                 .process("Resources/es.lproj"),
                 .process("Resources/en.lproj")
             ],
@@ -129,6 +139,24 @@ let package = Package(
                     "-F", frameworksDir,
                     "-framework", "Scintilla",
                     "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../../../Frameworks"
+                ])
+            ]
+        ),
+        .testTarget(
+            name: "NppMacPOCTests",
+            dependencies: ["NppMacPOC"],
+            path: "Tests/NppMacPOCTests",
+            swiftSettings: [
+                .interoperabilityMode(.Cxx),
+                .unsafeFlags(["-F", frameworksDir])
+            ],
+            linkerSettings: [
+                .unsafeFlags([
+                    "-F", frameworksDir,
+                    "-framework", "Scintilla",
+                    // El bundle .xctest lo carga xctest/swiftpm-testing-helper, así que el rpath
+                    // relativo al ejecutable de la app no aplica: sin esta ruta dlopen falla.
+                    "-Xlinker", "-rpath", "-Xlinker", frameworksDir
                 ])
             ]
         )

@@ -7,6 +7,7 @@ struct MarkdownLargeFormatBar: View {
     @ObservedObject var tabs: TabsViewModel
     @ObservedObject var preferences: EditorPreferences
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.chromePalette) private var palette
     @State private var open: Popup?
 
     enum Popup: Hashable { case heading, more, list, quote, table, diagram }
@@ -19,19 +20,19 @@ struct MarkdownLargeFormatBar: View {
             // El scroll envuelve solo los botones: el de alternar queda siempre visible.
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
-                    popupButton(.heading, L("Título"), "textformat.size") { headingMenu }
-                    action(L("Negrita"), "bold") { insertMarkdownBold(editor: editor) }
-                    action(L("Cursiva"), "italic") { insertMarkdownItalic(editor: editor) }
-                    popupButton(.more, L("Más formato"), "textformat") { moreMenu }
+                    popupButton(.heading, L("Título"), .mdHeading) { headingMenu }
+                    action(L("Negrita"), .mdBold) { insertMarkdownBold(editor: editor) }
+                    action(L("Cursiva"), .mdItalic) { insertMarkdownItalic(editor: editor) }
+                    popupButton(.more, L("Más formato"), .mdMoreFormat) { moreMenu }
                     Divider().frame(height: 34).padding(.horizontal, 4)
-                    popupButton(.list, L("Lista"), "list.bullet") { listMenu }
-                    popupButton(.quote, L("Cita"), "text.quote") { quoteMenu }
+                    popupButton(.list, L("Lista"), .mdList) { listMenu }
+                    popupButton(.quote, L("Cita"), .mdQuote) { quoteMenu }
                     Divider().frame(height: 34).padding(.horizontal, 4)
-                    action(L("Enlace"), "link") { insertMarkdownLink(editor: editor) }
-                    popupButton(.table, L("Tabla"), "tablecells") { TableGridPicker(pick: tablePicked, format: alignTable) }
-                    action(L("Imagen"), "photo") { insertMarkdownImage(editor: editor, document: tabs.activeDocument) }
-                    action(L("Código"), "chevron.left.forwardslash.chevron.right") { insertMarkdownCodeBlock(editor: editor) }
-                    popupButton(.diagram, L("Diagrama"), "point.3.connected.trianglepath.dotted", disabledWhenLocked: false) {
+                    action(L("Enlace"), .mdLink) { insertMarkdownLink(editor: editor) }
+                    popupButton(.table, L("Tabla"), .mdTable) { TableGridPicker(pick: tablePicked, format: alignTable) }
+                    action(L("Imagen"), .mdImage) { insertMarkdownImage(editor: editor, document: tabs.activeDocument) }
+                    action(L("Código"), .mdCodeBlock) { insertMarkdownCodeBlock(editor: editor) }
+                    popupButton(.diagram, L("Diagrama"), .mdMermaid, disabledWhenLocked: false) {
                         VStack(alignment: .leading, spacing: 2) { DiagramActions(tabs: tabs, onPick: finish) }
                             .buttonStyle(.borderless).padding(8)
                     }
@@ -40,26 +41,26 @@ struct MarkdownLargeFormatBar: View {
             }
             Button {
                 preferences.markdownLargeToolbar = false
-            } label: { Image(systemName: "rectangle.compress.vertical") }
+            } label: { GIcon(.barCompact) }
             .buttonStyle(.borderless)
             .help(L("Barra compacta"))
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(palette.textStyle)
         .padding(.horizontal, 10)
         .frame(height: MarkdownFormatBar.height(large: true))
         // Closure, no `.background(.bar)`: ver el comentario de TabBarView sobre safe area.
-        .background { Rectangle().fill(.bar) }
+        .background { Rectangle().fill(palette.raised(or: .bar)) }
     }
 
     // MARK: Botones
 
-    private func action(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> some View {
+    private func action(_ title: String, _ icon: GIconName, _ run: @escaping () -> Void) -> some View {
         Button { run(); refocus() } label: { LargeBarLabel(title: title, icon: icon, dropdown: false) }
             .buttonStyle(LargeBarButtonStyle())
             .disabled(locked)
     }
 
-    private func popupButton<C: View>(_ popup: Popup, _ title: String, _ icon: String,
+    private func popupButton<C: View>(_ popup: Popup, _ title: String, _ icon: GIconName,
                                       disabledWhenLocked: Bool = true,
                                       @ViewBuilder content: @escaping () -> C) -> some View {
         Button { open = popup } label: { LargeBarLabel(title: title, icon: icon, dropdown: true) }
@@ -190,12 +191,12 @@ private extension Color {
 
 private struct LargeBarLabel: View {
     let title: String
-    let icon: String
+    let icon: GIconName
     let dropdown: Bool
 
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: icon).font(.system(size: 20)).frame(height: 24)
+            GIcon(icon, size: 22).frame(height: 24)
             HStack(spacing: 2) {
                 Text(title).font(.system(size: 10)).lineLimit(1)
                 if dropdown { Image(systemName: "chevron.down").font(.system(size: 6, weight: .bold)) }

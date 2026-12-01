@@ -105,7 +105,7 @@ func decorateFencedCodeBlocks(_ html: String, theme: EditorTheme) -> String {
 
         let tag = unescapeHTMLText(tagEscaped)
         if tag.lowercased() == "mermaid",
-           let diagram = mermaidDiagramHTML(source: unescapeHTMLText(bodyEscaped), dark: theme == .dark,
+           let diagram = mermaidDiagramHTML(source: unescapeHTMLText(bodyEscaped), dark: theme.isDark,
                                             attributes: preAttrs) {
             out += diagram
             cursor = match.range.location + match.range.length

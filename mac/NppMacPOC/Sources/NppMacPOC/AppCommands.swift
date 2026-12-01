@@ -6,7 +6,6 @@ import Scintilla
 struct AppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
-    @AppStorage(SmartHighlighter.enabledDefaultsKey) private var smartHighlightEnabled = true
 
     /// Hay documento activo y no está bloqueado — requisito de las operaciones que editan texto.
     private var canEditActive: Bool {
@@ -44,6 +43,15 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button(L("Acerca de GNote++")) { openWindow(id: aboutWindowID) }
+            if let model = Updater.model {
+                CheckForUpdatesMenuItem(model: model)
+            }
+            if WhatsNewModel.shared.isAvailable {
+                Button(L("Novedades de GNote++…")) {
+                    WhatsNewModel.shared.showCurrentVersion()
+                    openWindow(id: whatsNewWindowID)
+                }
+            }
         }
 
         CommandGroup(replacing: .newItem) {
@@ -84,6 +92,13 @@ struct AppCommands: Commands {
             .disabled(recentFolders.urls.isEmpty)
             Divider()
             Button(L("Cerrar pestaña")) {
+                // Este ⌘W reemplaza al "Cerrar" estándar: con Novedades o Acerca de al frente debe
+                // cerrar esa ventana, no una pestaña del editor (Novedades se abre sola al arrancar).
+                if let key = NSApp.keyWindow, let id = key.identifier?.rawValue,
+                   id.contains(whatsNewWindowID) || id.contains(aboutWindowID) {
+                    key.performClose(nil)
+                    return
+                }
                 if let index = tabs.activeIndex { tabs.close(at: index) }
             }
             .keyboardShortcut("w", modifiers: .command)
@@ -329,7 +344,6 @@ struct AppCommands: Commands {
                 Button(L("Insertar fragmento…")) { tabs.showSnippetPicker() }
                     .keyboardShortcut("i", modifiers: [.command, .control])
                     .disabled(!canEditActive)
-                Toggle(L("Expandir fragmentos con Tab"), isOn: $preferences.snippetsEnabled)
                 Divider()
                 Button(L("Administrar fragmentos…")) { SnippetManagerWindow.show() }
                 Button(L("Abrir snippets.json")) { tabs.openSnippetsFile() }
@@ -409,25 +423,13 @@ struct AppCommands: Commands {
                 get: { preferences.wordWrap },
                 set: { preferences.wordWrap = $0; preferences.applyEditingOptions(to: tabs.editor) }
             ))
-            Toggle(L("Números de línea"), isOn: Binding(
-                get: { preferences.showLineNumbers },
-                set: { preferences.showLineNumbers = $0; preferences.applyEditingOptions(to: tabs.editor) }
-            ))
-            Toggle(L("Resaltar coincidencias de la selección"), isOn: Binding(
-                get: { smartHighlightEnabled },
-                set: { smartHighlightEnabled = $0; SmartHighlighter.update(editor: tabs.editor) }
-            ))
-            Button(L("Acercar")) { preferences.zoom = min(preferences.zoom + 1, 20); preferences.applyEditingOptions(to: tabs.editor) }
+            Button(L("Acercar")) { SettingsActions.setZoom(min(preferences.zoom + 1, 20), preferences: preferences, tabs: tabs) }
                 .keyboardShortcut("+", modifiers: .command)
-            Button(L("Alejar")) { preferences.zoom = max(preferences.zoom - 1, -10); preferences.applyEditingOptions(to: tabs.editor) }
+            Button(L("Alejar")) { SettingsActions.setZoom(max(preferences.zoom - 1, -10), preferences: preferences, tabs: tabs) }
                 .keyboardShortcut("-", modifiers: .command)
-            Button(L("Tamaño real")) { preferences.zoom = 0; preferences.applyEditingOptions(to: tabs.editor) }
+            Button(L("Tamaño real")) { SettingsActions.setZoom(0, preferences: preferences, tabs: tabs) }
                 .keyboardShortcut("0", modifiers: .command)
             Divider()
-            Toggle(L("Autocompletar"), isOn: Binding(
-                get: { preferences.autoComplete },
-                set: { preferences.autoComplete = $0 }
-            ))
             Toggle(L("Mostrar minimapa"), isOn: Binding(
                 get: { preferences.showDocumentMap },
                 set: { preferences.showDocumentMap = $0 }
@@ -441,10 +443,6 @@ struct AppCommands: Commands {
                 get: { preferences.stickyScroll },
                 set: { preferences.stickyScroll = $0 }
             ))
-            Toggle(L("Margen de plegado"), isOn: Binding(
-                get: { preferences.showFoldMargin },
-                set: { preferences.showFoldMargin = $0; preferences.applyEditingOptions(to: tabs.editor) }
-            ))
             Button(L("Plegar todo")) { foldAll(editor: tabs.editor, expand: false) }
                 .keyboardShortcut("0", modifiers: [.command, .option])
                 .disabled(tabs.activeIndex == nil)
@@ -455,51 +453,16 @@ struct AppCommands: Commands {
                 get: { preferences.showWhitespace },
                 set: { preferences.showWhitespace = $0; preferences.applyEditingOptions(to: tabs.editor) }
             ))
-            Toggle(L("Resaltar línea actual"), isOn: Binding(
-                get: { preferences.highlightCurrentLine },
-                set: { preferences.highlightCurrentLine = $0; tabs.applyCaretLine() }
-            ))
             Toggle(L("Mostrar fin de línea"), isOn: Binding(
                 get: { preferences.showEOL },
                 set: { preferences.showEOL = $0; preferences.applyEditingOptions(to: tabs.editor) }
             ))
-            Toggle(L("Guías de indentación"), isOn: Binding(
-                get: { preferences.showIndentGuides },
-                set: { preferences.showIndentGuides = $0; preferences.applyEditingOptions(to: tabs.editor) }
-            ))
-            Toggle(L("Línea de margen"), isOn: Binding(
-                get: { preferences.showEdge },
-                set: { preferences.showEdge = $0; preferences.applyEditingOptions(to: tabs.editor) }
-            ))
-            Toggle(L("Historial de cambios en el margen"), isOn: Binding(
-                get: { preferences.showChangeHistory },
-                set: { preferences.showChangeHistory = $0; preferences.applyEditingOptions(to: tabs.editor) }
-            ))
-            Toggle(L("Mostrar cambios de git"), isOn: Binding(
-                get: { preferences.showGitGutter },
-                set: { preferences.showGitGutter = $0; tabs.gitGutter.refreshNow(document: tabs.activeDocument, editor: tabs.editor) }
-            ))
             Toggle(L("Blame en línea"), isOn: Binding(
                 get: { preferences.showInlineBlame },
-                set: { preferences.showInlineBlame = $0; tabs.gitBlame.caretMoved(document: tabs.activeDocument, editor: tabs.editor) }
+                set: { SettingsActions.setInlineBlame($0, preferences: preferences, tabs: tabs) }
             ))
             .keyboardShortcut("l", modifiers: [.control, .command])
-            Toggle(L("Autocerrar paréntesis y comillas"), isOn: Binding(
-                get: { preferences.autoCloseBrackets },
-                set: { preferences.autoCloseBrackets = $0 }
-            ))
-            Toggle(L("Indentación automática"), isOn: Binding(
-                get: { preferences.autoIndent },
-                set: { preferences.autoIndent = $0 }
-            ))
-            Toggle(L("Barra Markdown grande"), isOn: Binding(
-                get: { preferences.markdownLargeToolbar },
-                set: { preferences.markdownLargeToolbar = $0 }
-            ))
-            Toggle(L("Recortar espacios finales al guardar"), isOn: Binding(
-                get: { preferences.trimTrailingWhitespaceOnSave },
-                set: { preferences.trimTrailingWhitespaceOnSave = $0 }
-            ))
+            Button(L("Ajustes de vista…")) { openSettings(tab: .view) }
             Divider()
             Toggle(L("Solo editor"), isOn: Binding(
                 get: { tabs.activePreviewMode == .editor },
@@ -572,7 +535,7 @@ struct AppCommands: Commands {
                 applyFormatter(editor: tabs.editor) { try formatXML($0, indent: indent) }
             }
                 .disabled(!canEditActive)
-            Button(L("Formatear con herramienta externa")) { formatWithExternalTool(tabs: tabs) }
+            Button(L("Formatear con herramienta externa")) { formatWithExternalTool(tabs: tabs, sidebarRoot: fileTree.root?.url) }
                 .keyboardShortcut("f", modifiers: [.command, .option, .shift])
                 .disabled(!canEditActive)
             Divider()

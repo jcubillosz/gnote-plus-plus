@@ -22,9 +22,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>cl.jcubillos.gnotepp</string>
 	<key>CFBundleVersion</key>
-	<string>1.5.1</string>
+	<string>1.6.0</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.1</string>
+	<string>1.6.0</string>
 	<key>CFBundleIconFile</key>
 	<string>GNotePP</string>
 	<key>CFBundlePackageType</key>
@@ -38,10 +38,17 @@
 	<string>6.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
+	<!-- Sparkle: clave pública EdDSA del par de generate_keys (la privada está en el
+	     Llavero del autor, con respaldo). NO cambiarla: las apps instaladas solo aceptan
+	     actualizaciones firmadas con su par. Vacía = sin updater (Updater.swift). -->
+	<key>SUFeedURL</key>
+	<string>https://jcubillosz.github.io/gnote-plus-plus/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ZvXsGJLxZ6IwCtWRAe9Q2ZCdENDH29oBbnl9HOiri8M=</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>GNote++. Basado en Notepad++ (GPL-3.0) de Don Ho, Scintilla/Lexilla (HPND) de Neil Hodgson, uchardet (MPL-1.1), pugixml (MIT) y cmark-gfm (BSD-2). Ver LICENSE.</string>
+	<string>GNote++. Basado en Notepad++ (GPL-3.0) de Don Ho, Scintilla/Lexilla (HPND) de Neil Hodgson, uchardet (MPL-1.1), pugixml (MIT), cmark-gfm (BSD-2) y Sparkle (MIT). Ver LICENSE.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<!-- Alternate, no Owner: GNote++ no es dueña de estos formatos. Reclamarlos como

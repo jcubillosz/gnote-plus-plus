@@ -92,8 +92,10 @@ func parseSnippet(_ body: String, indent: String, eol: String, tab: String) -> P
                 }
             }
         }
-        emitScalars(s[i...i])
-        i += 1
+        // CRLF entero: de a un escalar, "\r" y "\n" darían dos saltos.
+        let end = c == "\r" && i + 1 < s.count && s[i + 1] == "\n" ? i + 1 : i
+        emitScalars(s[i...end])
+        i = end + 1
     }
 
     // Espejos: los números repetidos sin texto propio toman el del que lo define.

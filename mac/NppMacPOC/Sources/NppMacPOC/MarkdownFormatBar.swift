@@ -3,8 +3,10 @@ import SwiftUI
 /// Barra de formato de Markdown: fila propia sobre las pestañas (antes iba en la toolbar
 /// de la ventana, que ya no daba abasto). Solo aparece con un documento Markdown activo.
 struct MarkdownFormatBar: View {
+    @AppStorage("appearance.iconSet") private var iconSet: String = IconSet.gnote.rawValue
     @ObservedObject var tabs: TabsViewModel
     @ObservedObject var preferences: EditorPreferences
+    @Environment(\.chromePalette) private var palette
 
     var body: some View {
         if preferences.markdownLargeToolbar {
@@ -33,14 +35,14 @@ struct MarkdownFormatBar: View {
                 Button(L("Subíndice")) { insertMarkdownTag("sub", editor: tabs.editor) }
                 Button(L("Superíndice")) { insertMarkdownTag("sup", editor: tabs.editor) }
             } label: {
-                Label(L("Formato"), systemImage: "textformat.size")
+                Label { Text(L("Formato")) } icon: { GIcon.image(.mdHeading, iconSet: iconSet) }
             }
             .help(L("Insertar título"))
             .disabled(tabs.activeDocument?.isLocked == true)
 
             Button {
                 insertMarkdownLink(editor: tabs.editor)
-            } label: { Label(L("Enlace"), systemImage: "link") }
+            } label: { Label { Text(L("Enlace")) } icon: { GIcon.image(.mdLink, iconSet: iconSet) } }
             .help(L("Insertar enlace"))
             .disabled(tabs.activeDocument?.isLocked == true)
 
@@ -51,7 +53,7 @@ struct MarkdownFormatBar: View {
                 Button(L("Insertar casilla de verificación")) { insertMarkdownChecklist(editor: tabs.editor) }
                 Button(L("Marcar/desmarcar casilla")) { toggleMarkdownTaskAtCaret(editor: tabs.editor) }
             } label: {
-                Label(L("Listas"), systemImage: "list.bullet")
+                Label { Text(L("Listas")) } icon: { GIcon.image(.mdList, iconSet: iconSet) }
             }
             .help(L("Insertar lista o casilla"))
             .disabled(tabs.activeDocument?.isLocked == true)
@@ -69,7 +71,7 @@ struct MarkdownFormatBar: View {
                 Button(L("Advertencia")) { insertMarkdownAlert("WARNING", editor: tabs.editor) }
                 Button(L("Precaución")) { insertMarkdownAlert("CAUTION", editor: tabs.editor) }
             } label: {
-                Label(L("Citas y alertas"), systemImage: "text.quote")
+                Label { Text(L("Citas y alertas")) } icon: { GIcon.image(.mdQuote, iconSet: iconSet) }
             }
             .help(L("Insertar cita, código o alerta"))
             .disabled(tabs.activeDocument?.isLocked == true)
@@ -84,42 +86,42 @@ struct MarkdownFormatBar: View {
                 Button(L("Centrar columna")) { alignTableColumn(.center) }
                 Button(L("Alinear columna a la derecha")) { alignTableColumn(.right) }
                 Button(L("Quitar alineación de columna")) { alignTableColumn(.none) }
-            } label: { Label(L("Tabla"), systemImage: "tablecells") }
+            } label: { Label { Text(L("Tabla")) } icon: { GIcon.image(.mdTable, iconSet: iconSet) } }
             .help(L("Tabla"))
             .disabled(tabs.activeDocument?.isLocked == true)
 
             Button {
                 insertMarkdownImage(editor: tabs.editor, document: tabs.activeDocument)
-            } label: { Label(L("Imagen"), systemImage: "photo") }
+            } label: { Label { Text(L("Imagen")) } icon: { GIcon.image(.mdImage, iconSet: iconSet) } }
             .help(L("Insertar imagen"))
             .disabled(tabs.activeDocument?.isLocked == true)
 
             Button {
                 insertMarkdownCodeBlock(editor: tabs.editor)
-            } label: { Label(L("Código"), systemImage: "chevron.left.forwardslash.chevron.right") }
+            } label: { Label { Text(L("Código")) } icon: { GIcon.image(.mdCodeBlock, iconSet: iconSet) } }
             .help(L("Insertar bloque de código"))
             .disabled(tabs.activeDocument?.isLocked == true)
 
             Menu {
                 DiagramActions(tabs: tabs)
-            } label: { Label(L("Diagramas"), systemImage: "point.3.connected.trianglepath.dotted") }
+            } label: { Label { Text(L("Diagramas")) } icon: { GIcon.image(.mdMermaid, iconSet: iconSet) } }
             .help(L("Insertar o exportar diagrama Mermaid"))
             Spacer(minLength: 0)
             Button {
                 preferences.markdownLargeToolbar = true
-            } label: { Image(systemName: "rectangle.expand.vertical") }
+            } label: { GIcon(.barExpand) }
             .help(L("Barra grande"))
         }
         .menuStyle(.borderlessButton)
         .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
+        .foregroundStyle(palette.textStyle)
         .labelStyle(.titleAndIcon)
         .font(.system(size: 12))
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 10)
         .frame(height: MarkdownFormatBar.height(large: false))
         // Closure, no `.background(.bar)`: ver el comentario de TabBarView sobre safe area.
-        .background { Rectangle().fill(.bar) }
+        .background { Rectangle().fill(palette.raised(or: .bar)) }
     }
 
     static func height(large: Bool) -> CGFloat { large ? 54 : 30 }

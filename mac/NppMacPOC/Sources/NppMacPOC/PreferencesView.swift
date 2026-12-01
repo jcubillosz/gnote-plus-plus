@@ -1,88 +1,68 @@
 import SwiftUI
 import AppKit
 
-struct PreferencesView: View {
-    @ObservedObject var preferences: EditorPreferences
-    let tabs: TabsViewModel
-    @State private var showAllFonts = false
+enum SettingsTab: String, CaseIterable {
+    case general, appearance, font, editor, view, markdown, git
 
-    // Recorrer las ~300 familias del sistema y filtrar por trait monospace es lento;
-    // se calcula una sola vez, no en cada redibujo de la vista.
-    private static let monospaceFontFamilies: [String] = NSFontManager.shared.availableFontFamilies
-        .filter { family in
-            guard let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 13) else { return false }
-            return font.isFixedPitch
-        }
-        .sorted()
+    static let defaultsKey = "settings.selectedTab"
+}
 
-    private var fontFamilies: [String] {
-        if showAllFonts {
-            return NSFontManager.shared.availableFontFamilies.sorted()
-        }
-        var families = Self.monospaceFontFamilies
-        // Si la fuente guardada no es monoespaciada, insertarla igual: si no, el Picker
-        // quedaría en un tag sin fila y se mostraría vacío.
-        if !families.contains(preferences.fontName) {
-            families.append(preferences.fontName)
-            families.sort()
-        }
-        return families
+/// Fija la pestaña antes de abrir: la vista la lee de UserDefaults vía @AppStorage.
+@MainActor
+func openSettings(tab: SettingsTab) {
+    UserDefaults.standard.set(tab.rawValue, forKey: SettingsTab.defaultsKey)
+    NSApp.activate(ignoringOtherApps: true)
+    // macOS 14 renombró la acción; en 13 solo existe showPreferencesWindow:.
+    if !NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) {
+        NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
+    }
+}
+
+/// Aplicación compartida entre el menú y Ajustes para los ajustes que siguen en ambos.
+@MainActor
+enum SettingsActions {
+    static func setInlineBlame(_ on: Bool, preferences: EditorPreferences, tabs: TabsViewModel) {
+        preferences.showInlineBlame = on
+        tabs.gitBlame.caretMoved(document: tabs.activeDocument, editor: tabs.editor)
     }
 
+    static func setZoom(_ zoom: Int, preferences: EditorPreferences, tabs: TabsViewModel) {
+        preferences.zoom = zoom
+        preferences.applyEditingOptions(to: tabs.editor)
+    }
+}
+
+struct PreferencesView: View {
+    @AppStorage("appearance.iconSet") private var iconSet: String = IconSet.gnote.rawValue
+    @ObservedObject var preferences: EditorPreferences
+    let tabs: TabsViewModel
+    @AppStorage(SettingsTab.defaultsKey) private var selectedTab = SettingsTab.general.rawValue
+
     var body: some View {
-        Form {
-            Section(L("Fuente")) {
-                Picker(L("Familia"), selection: Binding(
-                    get: { preferences.fontName },
-                    set: { preferences.fontName = $0; tabs.reapplyPreferencesAndTheme() }
-                )) {
-                    ForEach(fontFamilies, id: \.self) { family in
-                        Text(family).font(.custom(family, size: 13)).tag(family)
-                    }
-                }
-                Toggle(L("Mostrar todas las fuentes"), isOn: $showAllFonts)
-                Stepper(value: Binding(
-                    get: { preferences.fontSize },
-                    set: { preferences.fontSize = $0; tabs.reapplyPreferencesAndTheme() }
-                ), in: 8...36) {
-                    Text(L("Tamaño: \(Int(preferences.fontSize))"))
-                }
-            }
-            Section(L("Indentación")) {
-                Toggle(L("Usar tabs (en vez de espacios)"), isOn: Binding(
-                    get: { preferences.useTabs },
-                    set: { preferences.useTabs = $0; preferences.applyEditingOptions(to: tabs.editor) }
-                ))
-                Stepper(value: Binding(
-                    get: { preferences.tabWidth },
-                    set: { preferences.tabWidth = $0; preferences.applyEditingOptions(to: tabs.editor) }
-                ), in: 1...8) {
-                    Text(L("Ancho de tab: \(preferences.tabWidth)"))
-                }
-            }
-            Section(L("Línea de margen")) {
-                Stepper(value: Binding(
-                    get: { preferences.edgeColumn },
-                    set: { preferences.edgeColumn = $0; preferences.applyEditingOptions(to: tabs.editor) }
-                ), in: 40...200) {
-                    Text(L("Columna: \(preferences.edgeColumn)"))
-                }
-            }
-            Section(L("Sesión")) {
-                Toggle(L("Respaldar cambios sin guardar (salir sin preguntar)"), isOn: Binding(
-                    get: { preferences.backupEnabled },
-                    set: {
-                        preferences.backupEnabled = $0
-                        SessionBackup.preferenceChanged(enabled: $0, tabs: tabs)
-                    }
-                ))
-                Text(L("Guarda una copia de los documentos sin guardar cada pocos segundos y los recupera al volver a abrir GNote++."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        TabView(selection: $selectedTab) {
+            GeneralSettings(preferences: preferences, tabs: tabs)
+                .tabItem { Label { Text(L("General")) } icon: { GIcon.image(.settingsGeneral, iconSet: iconSet) } }
+                .tag(SettingsTab.general.rawValue)
+            AppearanceSettings(preferences: preferences)
+                .tabItem { Label { Text(L("Apariencia")) } icon: { GIcon.image(.settingsAppearance, iconSet: iconSet) } }
+            .tag(SettingsTab.appearance.rawValue)
+            FontSettings(preferences: preferences, tabs: tabs)
+                .tabItem { Label { Text(L("Fuente")) } icon: { GIcon.image(.settingsFont, iconSet: iconSet) } }
+                .tag(SettingsTab.font.rawValue)
+            EditorSettings(preferences: preferences, tabs: tabs)
+                .tabItem { Label { Text(L("Editor")) } icon: { GIcon.image(.settingsEditor, iconSet: iconSet) } }
+                .tag(SettingsTab.editor.rawValue)
+            ViewSettings(preferences: preferences, tabs: tabs)
+                .tabItem { Label { Text(L("Vista")) } icon: { GIcon.image(.settingsView, iconSet: iconSet) } }
+                .tag(SettingsTab.view.rawValue)
+            MarkdownSettings(preferences: preferences)
+                .tabItem { Label { Text(L("Markdown")) } icon: { GIcon.image(.settingsMarkdown, iconSet: iconSet) } }
+                .tag(SettingsTab.markdown.rawValue)
+            GitSettings(preferences: preferences, tabs: tabs)
+                .tabItem { Label { Text(L("Git")) } icon: { GIcon.image(.settingsGit, iconSet: iconSet) } }
+                .tag(SettingsTab.git.rawValue)
         }
-        .padding(20)
-        .frame(width: 360)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

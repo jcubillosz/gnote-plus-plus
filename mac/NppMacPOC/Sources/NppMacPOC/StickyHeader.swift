@@ -50,7 +50,7 @@ final class StickyHeaderView: NSView {
         font = NSFont(name: fontName, size: size) ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
         foreColor = colorFromBGR(call(SCI_STYLEGETFORE, STYLE_DEFAULT))
         backColor = colorFromBGR(call(SCI_STYLEGETBACK, STYLE_DEFAULT))
-        separatorColor = theme == .dark ? NSColor.white.withAlphaComponent(0.18) : NSColor.black.withAlphaComponent(0.15)
+        separatorColor = theme.isDark ? NSColor.white.withAlphaComponent(0.18) : NSColor.black.withAlphaComponent(0.15)
 
         var margins = call(SCI_GETMARGINLEFT)
         for margin in 0..<call(SCI_GETMARGINS) { margins += call(SCI_GETMARGINWIDTHN, margin) }

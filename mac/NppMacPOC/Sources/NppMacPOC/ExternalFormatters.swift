@@ -87,6 +87,25 @@ func firstLines(_ text: String, _ count: Int) -> String {
 
 // MARK: - Localizar herramientas
 
+/// Dónde se encontró una herramienta.
+struct ToolLocation: Equatable {
+    let url: URL
+    /// Carpeta que hay que confiar para ejecutarla porque la trae el proyecto; nil = del sistema.
+    let trustRoot: URL?
+}
+
+/// Carpeta del sidebar como raíz del proyecto, si contiene al archivo. Si contiene la carpeta
+/// personal (sidebar en ~ o en /) no cuenta: lo de ~/.cargo/bin, ~/go/bin… pasaría a ser "del
+/// proyecto" y cada formateo pediría confianza.
+func formatterProjectFolder(sidebarRoot: URL?, fileURL: URL?,
+                            home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+    guard let sidebarRoot, let fileURL else { return nil }
+    let root = canonicalFilePath(sidebarRoot)
+    guard isPath(canonicalFilePath(fileURL), inside: root),
+          !isPath(canonicalFilePath(home), inside: root) else { return nil }
+    return sidebarRoot
+}
+
 enum ToolLocator {
     private static let fixedDirectories: [String] = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -121,43 +140,214 @@ enum ToolLocator {
         return result
     }
 
-    /// Bloquea como `loginShellPath`: llamar fuera del hilo principal.
-    static func searchPath(for executable: URL) -> String {
-        composeToolSearchPath(executableDirectory: executable.deletingLastPathComponent().path,
-                              fixed: fixedDirectories, login: loginShellPath())
+    /// Directorios de herramientas instaladas, en orden de búsqueda (fijos y luego el PATH del
+    /// login shell). Bloquea como `loginShellPath`: llamar fuera del hilo principal.
+    static func systemDirectories() -> [String] {
+        fixedDirectories + loginShellPath()
     }
 
-    static func find(_ tool: String, near fileURL: URL?, projectRoot: URL?) -> URL? {
+    /// `systemOnly` saltea `node_modules/.bin` y los directorios dentro de la carpeta del proyecto
+    /// o de `excluding` (rutas canónicas).
+    static func locate(_ tool: String, near fileURL: URL?, projectFolder: URL?, systemOnly: Bool,
+                       excluding: [String], systemDirectories: [String],
+                       home: URL = FileManager.default.homeDirectoryForCurrentUser) -> ToolLocation? {
         let fm = FileManager.default
         func executable(in dir: String) -> URL? {
             let path = (dir as NSString).appendingPathComponent(tool)
             return fm.isExecutableFile(atPath: path) ? URL(fileURLWithPath: path) : nil
         }
-        if tool == "prettier", let fileURL {
+        let projectPath = projectFolder.map { canonicalFilePath($0) }
+        if tool == "prettier", let fileURL, !systemOnly {
             // El prettier del proyecto (con su versión y plugins) gana sobre uno global.
-            let stop = (projectRoot ?? fm.homeDirectoryForCurrentUser).standardizedFileURL.path
+            // La carpeta personal y sus ancestros no son de un proyecto: un `~/node_modules` (un
+            // `npm i` accidental en ~) daría como raíz a confiar ~ entera. Se corta ANTES de mirar.
+            let homePath = canonicalFilePath(home)
             var dir = fileURL.deletingLastPathComponent().standardizedFileURL
-            while true {
-                if let found = executable(in: dir.appendingPathComponent("node_modules/.bin").path) { return found }
-                if dir.path == stop || dir.path == "/" { break }
+            while !isPath(homePath, inside: canonicalFilePath(dir)) {
+                if let found = executable(in: dir.appendingPathComponent("node_modules/.bin").path) {
+                    // La carpeta del sidebar solo sirve de raíz si contiene este node_modules: si
+                    // no, confiarla no habilitaría el binario y el aviso se repetiría.
+                    if let projectFolder, let projectPath, isPath(canonicalFilePath(dir), inside: projectPath) {
+                        return ToolLocation(url: found, trustRoot: projectFolder)
+                    }
+                    return ToolLocation(url: found, trustRoot: dir)
+                }
                 dir = dir.deletingLastPathComponent()
             }
         }
-        for dir in fixedDirectories {
-            if let found = executable(in: dir) { return found }
-        }
-        for dir in loginShellPath() {
-            if let found = executable(in: dir) { return found }
+        let excluded = systemOnly ? excluding + (projectPath.map { [$0] } ?? []) : []
+        for dir in systemDirectories {
+            let canonicalDir = canonicalFilePath(URL(fileURLWithPath: dir))
+            if excluded.contains(where: { isPath(canonicalDir, inside: $0) }) { continue }
+            guard let found = executable(in: dir) else { continue }
+            if let projectFolder, let projectPath, isPath(canonicalDir, inside: projectPath) {
+                return ToolLocation(url: found, trustRoot: projectFolder)
+            }
+            return ToolLocation(url: found, trustRoot: nil)
         }
         return nil
     }
+}
+
+// MARK: - Configuración de prettier
+
+/// Archivos que prettier busca (docs de prettier 3, "Configuration File"), en su orden.
+/// `package.json`/`package.yaml` cuentan solo con la clave `prettier`.
+private let prettierConfigNames = [
+    ".prettierrc", ".prettierrc.json", ".prettierrc.yml", ".prettierrc.yaml", ".prettierrc.json5",
+    ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.mjs", ".prettierrc.ts", ".prettierrc.cts", ".prettierrc.mts",
+    "prettier.config.js", "prettier.config.cjs", "prettier.config.mjs",
+    "prettier.config.ts", "prettier.config.cts", "prettier.config.mts", ".prettierrc.toml",
+]
+
+private func packageJSONHasPrettierKey(_ url: URL) -> Bool {
+    guard let data = try? Data(contentsOf: url),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+    return object["prettier"] != nil
+}
+
+private func packageYAMLHasPrettierKey(_ url: URL) -> Bool {
+    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return false }
+    return text.split(whereSeparator: \.isNewline).contains { line in
+        line.hasPrefix("prettier:") || line.hasPrefix("\"prettier\":") || line.hasPrefix("'prettier':")
+    }
+}
+
+/// Configuración de prettier más cercana subiendo desde `directory`. Toda configuración cuenta como
+/// código del proyecto: las JS/TS se ejecutan, y JSON/YAML pueden nombrar un módulo compartido
+/// (`"prettier": "@org/config"`) o `plugins` que se cargan de `node_modules`. La carpeta personal
+/// corta la búsqueda (su `~/.prettierrc` es del usuario, no de un proyecto).
+func prettierConfigFile(searchingUpFrom directory: URL,
+                        home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+    let fm = FileManager.default
+    let homePath = canonicalFilePath(home)
+    var dir = directory.standardizedFileURL
+    while true {
+        if canonicalFilePath(dir) == homePath { return nil }
+        for name in prettierConfigNames {
+            let candidate = dir.appendingPathComponent(name)
+            if fm.fileExists(atPath: candidate.path) { return candidate }
+        }
+        let packageJSON = dir.appendingPathComponent("package.json")
+        if fm.fileExists(atPath: packageJSON.path), packageJSONHasPrettierKey(packageJSON) { return packageJSON }
+        let packageYAML = dir.appendingPathComponent("package.yaml")
+        if fm.fileExists(atPath: packageYAML.path), packageYAMLHasPrettierKey(packageYAML) { return packageYAML }
+        if dir.path == "/" { return nil }
+        dir = dir.deletingLastPathComponent()
+    }
+}
+
+/// Argumentos finales: `--no-config` deja a prettier sin buscar configuración (ni la del proyecto
+/// ni los plugins/módulos que esta nombre).
+func formatterArguments(_ spec: FormatterSpec, fileName: String, ignoreProjectConfig: Bool) -> [String] {
+    (ignoreProjectConfig && spec.tool == "prettier" ? ["--no-config"] : []) + spec.args(fileName)
+}
+
+// MARK: - Resolver
+
+enum FormatterResolution {
+    case run(FormatterSpec, executable: URL, searchPath: String, ignoreProjectConfig: Bool)
+    /// El proyecto trae la herramienta (`executable`) o una configuración de prettier (`config`) y su
+    /// carpeta no es de confianza: no se ejecutó nada. `trustRoot` cubre ambos.
+    case needsTrust(FormatterSpec, executable: URL?, config: URL?, trustRoot: URL)
+    case notFound
+}
+
+/// Elige el formateador y su PATH sin ejecutarlo. Con el `systemDirectories` por defecto bloquea
+/// (PATH del login shell): llamar fuera del hilo principal.
+func resolveFormatter(_ candidates: [FormatterSpec], fileURL: URL?, projectFolder: URL?, trustedFolders: [String],
+                      systemOnly: Bool = false, excluding: [URL] = [], ignoreProjectConfig: Bool = false,
+                      home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                      systemDirectories: () -> [String] = ToolLocator.systemDirectories) -> FormatterResolution {
+    let directories = systemDirectories()
+    var excludedPaths = excluding.map { canonicalFilePath($0) }
+    let projectPath = projectFolder.map { canonicalFilePath($0) }
+    func isTrusted(_ url: URL) -> Bool { isTrustedPath(canonicalFilePath(url), in: trustedFolders) }
+    for spec in candidates {
+        guard let location = ToolLocator.locate(spec.tool, near: fileURL, projectFolder: projectFolder,
+                                                systemOnly: systemOnly, excluding: excludedPaths,
+                                                systemDirectories: directories, home: home) else { continue }
+        let untrustedTool = location.trustRoot.flatMap { isTrusted($0) ? nil : $0 }
+        var untrustedConfig: (file: URL, root: URL)?
+        if spec.tool == "prettier", !ignoreProjectConfig, let fileURL,
+           let config = prettierConfigFile(searchingUpFrom: fileURL.deletingLastPathComponent(), home: home) {
+            let configDir = config.deletingLastPathComponent()
+            let root = projectFolder.flatMap { folder in
+                projectPath.map { isPath(canonicalFilePath(configDir), inside: $0) } == true ? folder : nil
+            } ?? configDir
+            if !isTrusted(root) { untrustedConfig = (config, root) }
+        }
+        if untrustedTool != nil || untrustedConfig != nil {
+            // Las dos raíces son ancestros del archivo: una contiene a la otra y basta confiar esa.
+            let roots = [untrustedTool, untrustedConfig?.root].compactMap { $0 }
+            let root = roots.min { canonicalFilePath($0).count < canonicalFilePath($1).count } ?? roots[0]
+            return .needsTrust(spec, executable: untrustedTool == nil ? nil : location.url,
+                               config: untrustedConfig?.file, trustRoot: root)
+        }
+        // Los shebangs `#!/usr/bin/env node` eligen el intérprete por PATH: un directorio del
+        // proyecto sin confianza tampoco entra ahí.
+        if let projectFolder, !isTrusted(projectFolder) {
+            excludedPaths.append(canonicalFilePath(projectFolder))
+        }
+        let allowed = directories.filter { dir in
+            let canonicalDir = canonicalFilePath(URL(fileURLWithPath: dir))
+            return !excludedPaths.contains { isPath(canonicalDir, inside: $0) }
+        }
+        // `directories` ya trae fijos + login en orden: va entero como `fixed`.
+        let searchPath = composeToolSearchPath(executableDirectory: location.url.deletingLastPathComponent().path,
+                                               fixed: allowed, login: [])
+        return .run(spec, executable: location.url, searchPath: searchPath, ignoreProjectConfig: ignoreProjectConfig)
+    }
+    return .notFound
+}
+
+/// Candidatos para reintentar tras el aviso de confianza: solo la herramienta por la que se
+/// preguntó. "Usar la instalada" de black no debe terminar corriendo ruff sin decirlo.
+func formatterCandidates(_ candidates: [FormatterSpec], retrying tool: String) -> [FormatterSpec] {
+    candidates.filter { $0.tool == tool }
 }
 
 // MARK: - Integración
 
 private let formatterTimeout: TimeInterval = 15
 
-func formatWithExternalTool(tabs: TabsViewModel) {
+private enum ProjectToolChoice { case trust, withoutProject, cancel }
+
+private func askToRunProjectCode(tool: String, executable: URL?, config: URL?, trustRoot: URL) -> ProjectToolChoice {
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    var details: [String] = []
+    if executable != nil {
+        alert.messageText = L("Esta carpeta trae su propia versión de \(tool).")
+        details.append(L("Ejecutarla corre código del proyecto."))
+        if config != nil {
+            details.append(L("Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto."))
+        }
+    } else {
+        alert.messageText = L("Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto.")
+    }
+    details.append(([trustRoot] + (config.map { [$0] } ?? [])).map(\.path).joined(separator: "\n"))
+    let canTrust = ProjectTrust.shared.canTrust(trustRoot)
+    if !canTrust {
+        details.append(L("No se puede confiar en la carpeta personal ni en la raíz del disco."))
+    }
+    alert.informativeText = details.joined(separator: "\n\n")
+    var choices: [ProjectToolChoice] = []
+    if canTrust {
+        // Enter no debe confiar por accidente: va a la opción que no ejecuta código del proyecto.
+        alert.addButton(withTitle: L("Confiar en la carpeta")).keyEquivalent = ""
+        choices.append(.trust)
+    }
+    // Con configuración, la opción segura es la del sistema y además sin configuración (`--no-config`).
+    alert.addButton(withTitle: config != nil ? L("Formatear sin la configuración del proyecto")
+                                             : L("Usar la instalada en el sistema")).keyEquivalent = "\r"
+    choices.append(.withoutProject)
+    alert.addButton(withTitle: L("Cancelar")).keyEquivalent = "\u{1b}"
+    let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+    return choices.indices.contains(index) ? choices[index] : .cancel
+}
+
+func formatWithExternalTool(tabs: TabsViewModel, sidebarRoot: URL?) {
     guard let document = tabs.activeDocument, !document.isLocked else { return }
     let editor = tabs.editor
     let languageName = document.languageProfile.languageName
@@ -172,37 +362,69 @@ func formatWithExternalTool(tabs: TabsViewModel) {
     let fileName = fileURL?.lastPathComponent ?? "sin-titulo.\(defaultFormatterExtension(forLanguage: languageName))"
     let original = currentText(editor)
     let documentID = document.id
+    let projectFolder = formatterProjectFolder(sidebarRoot: sidebarRoot, fileURL: fileURL)
 
-    DispatchQueue.global(qos: .userInitiated).async {
-        var chosen: (spec: FormatterSpec, url: URL)?
-        for spec in candidates {
-            if let url = ToolLocator.find(spec.tool, near: fileURL, projectRoot: nil) { chosen = (spec, url); break }
-        }
-        let searchPath = chosen.map { ToolLocator.searchPath(for: $0.url) }
-        DispatchQueue.main.async {
-            guard let (spec, executable) = chosen else {
-                let hints = candidates.map { "\($0.tool): \($0.installHint)" }.joined(separator: "\n")
-                presentAlert(L("No se encontró un formateador instalado"), detail: hints)
-                return
-            }
-            ExternalProcess.run(executable, args: spec.args(fileName), stdin: Data(original.utf8),
-                                cwd: fileURL?.deletingLastPathComponent(), env: ["PATH": searchPath ?? ""],
-                                timeout: formatterTimeout) { result in
-                switch result {
-                case .failure(.timeout):
-                    presentAlert(L("Formatear con herramienta externa"),
-                                 detail: L("\(spec.tool) no respondió a tiempo; el documento no se modificó."))
-                case .failure(.launchFailed(let message)):
-                    presentAlert(L("Formatear con herramienta externa"), detail: message)
-                case .success(let output) where output.status != 0:
-                    let stderr = firstLines(String(decoding: output.stderr, as: UTF8.self), 20)
-                    presentAlert(L("\(spec.tool) devolvió un error"), detail: stderr)
-                case .success(let output):
-                    applyFormatterOutput(output.stdout, original: original, documentID: documentID, tabs: tabs)
+    func resolveAndRun(_ candidates: [FormatterSpec], systemOnly: Bool, excluding: [URL],
+                       ignoreProjectConfig: Bool, mayAsk: Bool) {
+        let trustedFolders = ProjectTrust.shared.folders
+        DispatchQueue.global(qos: .userInitiated).async {
+            let resolution = resolveFormatter(candidates, fileURL: fileURL, projectFolder: projectFolder,
+                                              trustedFolders: trustedFolders, systemOnly: systemOnly,
+                                              excluding: excluding, ignoreProjectConfig: ignoreProjectConfig)
+            DispatchQueue.main.async {
+                switch resolution {
+                case .notFound:
+                    let hints = candidates.map { "\($0.tool): \($0.installHint)" }.joined(separator: "\n")
+                    presentAlert(L("No se encontró un formateador instalado"), detail: hints)
+                case .needsTrust(let spec, let executable, let config, let trustRoot):
+                    // Tras el aviso no debería volver a pedirlo; si pasa, no se pregunta en bucle,
+                    // pero el usuario eligió una opción y tiene que ver por qué no se formateó.
+                    guard mayAsk else {
+                        presentAlert(L("Formatear con herramienta externa"),
+                                     detail: L("No se pudo formatear sin ejecutar código del proyecto; el documento no se modificó."))
+                        return
+                    }
+                    let retry = formatterCandidates(candidates, retrying: spec.tool)
+                    switch askToRunProjectCode(tool: spec.tool, executable: executable, config: config,
+                                               trustRoot: trustRoot) {
+                    case .trust:
+                        guard ProjectTrust.shared.trust(trustRoot) else { return }
+                        resolveAndRun(retry, systemOnly: false, excluding: [], ignoreProjectConfig: false, mayAsk: false)
+                    case .withoutProject:
+                        resolveAndRun(retry, systemOnly: true, excluding: [trustRoot],
+                                      ignoreProjectConfig: config != nil, mayAsk: false)
+                    case .cancel:
+                        return
+                    }
+                case .run(let spec, let executable, let searchPath, let ignoreProjectConfig):
+                    runFormatter(spec, executable: executable, searchPath: searchPath,
+                                 arguments: formatterArguments(spec, fileName: fileName,
+                                                               ignoreProjectConfig: ignoreProjectConfig))
                 }
             }
         }
     }
+
+    func runFormatter(_ spec: FormatterSpec, executable: URL, searchPath: String, arguments: [String]) {
+        ExternalProcess.run(executable, args: arguments, stdin: Data(original.utf8),
+                            cwd: fileURL?.deletingLastPathComponent(), env: ["PATH": searchPath],
+                            timeout: formatterTimeout) { result in
+            switch result {
+            case .failure(.timeout):
+                presentAlert(L("Formatear con herramienta externa"),
+                             detail: L("\(spec.tool) no respondió a tiempo; el documento no se modificó."))
+            case .failure(.launchFailed(let message)):
+                presentAlert(L("Formatear con herramienta externa"), detail: message)
+            case .success(let output) where output.status != 0:
+                let stderr = firstLines(String(decoding: output.stderr, as: UTF8.self), 20)
+                presentAlert(L("\(spec.tool) devolvió un error"), detail: stderr)
+            case .success(let output):
+                applyFormatterOutput(output.stdout, original: original, documentID: documentID, tabs: tabs)
+            }
+        }
+    }
+
+    resolveAndRun(candidates, systemOnly: false, excluding: [], ignoreProjectConfig: false, mayAsk: true)
 }
 
 private func applyFormatterOutput(_ data: Data, original: String, documentID: UUID, tabs: TabsViewModel) {

@@ -660,3 +660,53 @@
 "Todos los niveles" = "All levels";
 "Hasta el nivel %lld" = "Up to level %lld";
 "Nivel %lld" = "Level %lld";
+
+"Sistema" = "System";
+
+/* Lote 16: ajustes por pestañas */
+"General" = "General";
+"Apariencia" = "Appearance";
+"Editor" = "Editor";
+"Git" = "Git";
+"Próximamente" = "Coming soon";
+"Idioma" = "Language";
+"Se aplica al reiniciar GNote++" = "Takes effect when GNote++ restarts";
+"Reiniciar ahora" = "Restart Now";
+"Zoom" = "Zoom";
+"Zoom: %lld" = "Zoom: %lld";
+"Restablecer" = "Reset";
+"Escritura" = "Typing";
+"Márgenes" = "Margins";
+"Guías" = "Guides";
+"Barra de formato" = "Formatting Bar";
+"Ajustes de vista…" = "View Settings…";
+"Modo" = "Mode";
+"Temas" = "Themes";
+"Tema claro" = "Light theme";
+"Tema oscuro" = "Dark theme";
+"Claro" = "Light";
+"Oscuro" = "Dark";
+"Íconos" = "Icons";
+"Del sistema" = "System";
+
+/* Confianza de carpeta (lote 17) */
+"Esta carpeta trae su propia versión de %@." = "This folder ships its own version of %@.";
+"Ejecutarla corre código del proyecto." = "Running it runs code from the project.";
+"Confiar en la carpeta" = "Trust the Folder";
+"Usar la instalada en el sistema" = "Use the System-Installed One";
+"Carpetas de confianza" = "Trusted Folders";
+"Ninguna" = "None";
+"Quitar" = "Remove";
+"En estas carpetas los formateadores pueden ejecutar las herramientas que trae el proyecto (por ejemplo node_modules/.bin/prettier). Se agregan desde el aviso al formatear." = "In these folders, formatters may run the tools the project ships (for example node_modules/.bin/prettier). Folders are added from the prompt shown when formatting.";
+"Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto." = "This folder has a prettier configuration, which can run code from the project.";
+"Formatear sin la configuración del proyecto" = "Format Without the Project Configuration";
+"Buscar actualizaciones…" = "Check for Updates…";
+"Actualizaciones" = "Updates";
+"Buscar actualizaciones automáticamente" = "Automatically Check for Updates";
+"La interfaz usa los colores del tema" = "Interface uses the theme colors";
+"No se puede confiar en la carpeta personal ni en la raíz del disco." = "The home folder and the root of the disk cannot be trusted.";
+"No se pudo formatear sin ejecutar código del proyecto; el documento no se modificó." = "Could not format without running code from the project; the document was not changed.";
+
+/* Lote 18: ventana Novedades */
+"Novedades de GNote++" = "What's New in GNote++";
+"Novedades de GNote++…" = "What's New in GNote++…";

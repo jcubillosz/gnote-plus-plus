@@ -34,6 +34,13 @@ final class EditorPreferences: ObservableObject {
     /// siempre; esto solo muestra u oculta el margen.
     @Published var showChangeHistory: Bool { didSet { store(showChangeHistory, "editor.showChangeHistory") } }
     /// Margen de cambios respecto de HEAD (GitGutter.swift).
+    @Published var language: AppLanguage { didSet { store(language.rawValue, "app.language") } }
+    @Published var appearanceMode: AppearanceMode { didSet { store(appearanceMode.rawValue, "appearance.mode") } }
+    @Published var lightThemeID: String { didSet { store(lightThemeID, "theme.light") } }
+    @Published var darkThemeID: String { didSet { store(darkThemeID, "theme.dark") } }
+    @Published var iconSet: IconSet { didSet { store(iconSet.rawValue, "appearance.iconSet") } }
+    /// Pestañas, sidebar y barras con los colores del tema del editor (ChromePalette.swift).
+    @Published var themedChrome: Bool { didSet { store(themedChrome, "appearance.themedChrome") } }
     @Published var showGitGutter: Bool { didSet { store(showGitGutter, "git.showGutter") } }
     @Published var snippetsEnabled: Bool { didSet { store(snippetsEnabled, "snippets.enabled") } }
     /// Encabezado fijo del símbolo actual sobre el editor (StickyHeader.swift).
@@ -74,6 +81,13 @@ final class EditorPreferences: ObservableObject {
         showDocumentMap = (defaults.object(forKey: "editor.showDocumentMap") as? Bool) ?? true
         showBreadcrumbs = (defaults.object(forKey: "editor.showBreadcrumbs") as? Bool) ?? true
         showChangeHistory = (defaults.object(forKey: "editor.showChangeHistory") as? Bool) ?? true
+        language = AppLanguage(rawValue: defaults.string(forKey: "app.language") ?? "") ?? .system
+        appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearance.mode") ?? "") ?? .system
+        // Un ID guardado de un tema quitado (o de tipo distinto) dejaría el Picker sin selección.
+        lightThemeID = defaults.string(forKey: "theme.light").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? nil : $0.id } ?? EditorTheme.defaultLightID
+        darkThemeID = defaults.string(forKey: "theme.dark").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? $0.id : nil } ?? EditorTheme.defaultDarkID
+        iconSet = IconSet(rawValue: defaults.string(forKey: "appearance.iconSet") ?? "") ?? .gnote
+        themedChrome = (defaults.object(forKey: "appearance.themedChrome") as? Bool) ?? true
         showGitGutter = (defaults.object(forKey: "git.showGutter") as? Bool) ?? true
         snippetsEnabled = (defaults.object(forKey: "snippets.enabled") as? Bool) ?? true
         stickyScroll = (defaults.object(forKey: "view.stickyScroll") as? Bool) ?? false

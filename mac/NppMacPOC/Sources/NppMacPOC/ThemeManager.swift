@@ -1,37 +1,31 @@
-import Foundation
+import AppKit
 import SwiftUI
 
-/// Selección de tema del editor. Sigue automáticamente el modo claro/oscuro del sistema
-/// (sin selector manual en esta fase, confirmado con el usuario).
-enum EditorTheme {
-    case light
-    case dark
+enum AppearanceMode: String, CaseIterable {
+    case system, light, dark
 
-    private var bundledResourceName: String {
+    var nsAppearance: NSAppearance? {
         switch self {
-        case .light: return "stylers.model"
-        case .dark: return "VSCodeDarkPlus"
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
         }
-    }
-
-    var xmlPath: String {
-        Bundle.appResources.url(forResource: bundledResourceName, withExtension: "xml")!.path
-    }
-
-    private var overlayResourceName: String {
-        switch self {
-        case .light: return "stylers.mac-extra.light"
-        case .dark: return "stylers.mac-extra.dark"
-        }
-    }
-
-    /// Estilos propios del port para lenguajes que el tema de Notepad++ no define.
-    /// Se consulta después de `xmlPath`, en cascada.
-    var overlayXmlPath: String {
-        Bundle.appResources.url(forResource: overlayResourceName, withExtension: "xml")!.path
     }
 }
 
+/// Fija la apariencia de la app según `appearance.mode`; el `colorScheme` de SwiftUI la sigue.
+@MainActor
+func applyAppearance(_ mode: AppearanceMode? = nil) {
+    let mode = mode ?? AppearanceMode(rawValue: UserDefaults.standard.string(forKey: "appearance.mode") ?? "") ?? .system
+    NSApp?.appearance = mode.nsAppearance
+}
+
+/// Tema claro u oscuro elegido en preferencias según el esquema efectivo. Lee UserDefaults
+/// directo (no la instancia de EditorPreferences) para servir también a vistas sin ella.
 func editorTheme(for colorScheme: ColorScheme) -> EditorTheme {
-    colorScheme == .dark ? .dark : .light
+    let defaults = UserDefaults.standard
+    if colorScheme == .dark {
+        return ThemeCatalog.theme(id: defaults.string(forKey: "theme.dark") ?? "").flatMap { $0.isDark ? $0 : nil } ?? .dark
+    }
+    return ThemeCatalog.theme(id: defaults.string(forKey: "theme.light") ?? "").flatMap { $0.isDark ? nil : $0 } ?? .light
 }

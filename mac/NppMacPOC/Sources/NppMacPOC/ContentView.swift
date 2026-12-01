@@ -2,6 +2,7 @@ import SwiftUI
 import Scintilla
 
 struct ContentView: View {
+    @AppStorage("appearance.iconSet") private var iconSet: String = IconSet.gnote.rawValue
     @ObservedObject var tabs: TabsViewModel
     @ObservedObject var fileTree: FileTreeViewModel
     // Observado directamente (no solo vía `tabs`): FindViewModel es un
@@ -24,6 +25,7 @@ struct ContentView: View {
     // Observado: el toggle de la minimapa cambia el layout del editor.
     @ObservedObject var preferences: EditorPreferences
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openWindow) private var openWindow
     // Colapsado al iniciar: sin carpeta abierta, el panel solo ocupa espacio vacío.
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
     // @State y no @StateObject: ContentView no debe redibujarse con cada movimiento del caret.
@@ -97,6 +99,19 @@ struct ContentView: View {
         let fontName: String
         let fontSize: Double
         let dark: Bool
+    }
+
+    /// Colores de la interfaz: los del tema activo si la preferencia está prendida y el tema los
+    /// define. Desde las preferencias y no desde `tabs.currentTheme`, que no es @Published.
+    private var chromePalette: ChromePalette {
+        guard preferences.themedChrome,
+              let theme = ThemeCatalog.theme(id: colorScheme == .dark ? preferences.darkThemeID : preferences.lightThemeID)
+        else { return .system }
+        return ChromePalette.from(theme: theme) ?? .system
+    }
+
+    private var themeSelectionKey: ThemeSelectionKey {
+        ThemeSelectionKey(light: preferences.lightThemeID, dark: preferences.darkThemeID)
     }
 
     private var stickyHeaderKey: StickyHeaderKey {
@@ -176,8 +191,9 @@ struct ContentView: View {
                         editorArea
                     } else {
                         Text(L("Abre un archivo para empezar"))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(chromePalette.secondaryTextStyle)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background { chromePalette.isThemed ? chromePalette.background : Color.clear }
                     }
                 }
                 // Paneles flotantes sobre el contenedor de AMBAS ramas: dentro de editorArea no
@@ -210,6 +226,17 @@ struct ContentView: View {
                     StatusBarView(statusBar: tabs.statusBar, macros: tabs.macros)
                 }
             }
+            // 1 pt de separación con la toolbar: un ScrollView horizontal pegado al borde de la
+            // safe area (la barra de pestañas, o la barra Markdown grande) se extiende hacia arriba
+            // bajo la toolbar transparente — su NSScrollView mide 32 + alto de toolbar y ubica las
+            // pestañas con contentInsets.top (medido en macOS 27). Sin contacto con el borde queda
+            // de 32 pt y sin insets. Ver docs/superpowers/specs/2026-11-27-bugs-abiertos-analisis.md.
+            .padding(.top, 1)
+            // Con tema, esa franja lleva el fondo de las barras: si no, se ve una línea del color de
+            // la ventana sobre las pestañas. Forma con closure: la de ShapeStyle ignora la safe area.
+            .background(alignment: .top) {
+                if chromePalette.isThemed { chromePalette.raisedBackground.frame(height: 1) }
+            }
             // Cubre tab bar / status bar / el "abre un archivo" vacío. Sobre el área del
             // editor esto NO se dispara: ScintillaView ya se registra para
             // NSPasteboardTypeFileURL y AppKit le entrega el drop a él (el hit-test más
@@ -226,26 +253,27 @@ struct ContentView: View {
                 }
             }
         }
+        .environment(\.chromePalette, chromePalette)
         .navigationTitle(windowTitle)
         .toolbar {
             ToolbarItemGroup {
-                Button { tabs.newDocument() } label: { Image(systemName: "doc.badge.plus") }
+                Button { tabs.newDocument() } label: { GIcon(.new) }
                     .help(L("Nuevo"))
-                Button { actions.openFile() } label: { Image(systemName: "folder") }
+                Button { actions.openFile() } label: { GIcon(.openFolder) }
                     .help(L("Abrir"))
-                Button { tabs.saveActive() } label: { Image(systemName: "square.and.arrow.down") }
+                Button { tabs.saveActive() } label: { GIcon(.save) }
                     .help(L("Guardar"))
                     .disabled(tabs.activeIndex == nil)
                 Button {
                     tabs.find.isVisible = true
                     tabs.find.showReplace = false
-                } label: { Image(systemName: "magnifyingglass") }
+                } label: { GIcon(.search) }
                 .help(L("Buscar"))
                 .disabled(tabs.activeIndex == nil)
                 Button {
                     tabs.toggleLockActive()
                 } label: {
-                    Image(systemName: tabs.activeDocument?.isLocked == true ? "lock.fill" : "lock.open")
+                    GIcon(tabs.activeDocument?.isLocked == true ? .locked : .unlocked)
                         .scaleEffect(lockPulseScale)
                 }
                 .help(tabs.activeDocument?.isLocked == true ? L("Desbloquear edición") : L("Bloquear edición"))
@@ -272,9 +300,9 @@ struct ContentView: View {
             if tabs.activeDocumentHasPreview {
                 ToolbarItemGroup {
                     Picker(L("Modo de vista"), selection: $tabs.activePreviewMode) {
-                        Image(systemName: "doc.plaintext").tag(MarkdownPreviewViewModel.PreviewMode.editor)
-                        Image(systemName: "rectangle.split.2x1").tag(MarkdownPreviewViewModel.PreviewMode.split)
-                        Image(systemName: "doc.richtext").tag(MarkdownPreviewViewModel.PreviewMode.preview)
+                        GIcon.image(.editorOnly, iconSet: iconSet).tag(MarkdownPreviewViewModel.PreviewMode.editor)
+                        GIcon.image(.splitView, iconSet: iconSet).tag(MarkdownPreviewViewModel.PreviewMode.split)
+                        GIcon.image(.previewOnly, iconSet: iconSet).tag(MarkdownPreviewViewModel.PreviewMode.preview)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -286,7 +314,7 @@ struct ContentView: View {
                         Button {
                             preview.syncScroll.toggle()
                         } label: {
-                            Image(systemName: "arrow.up.arrow.down.square")
+                            GIcon(.swapBar)
                         }
                         .help(L("Sincronizar scroll"))
                         .foregroundStyle(preview.syncScroll ? Color.accentColor : Color.primary)
@@ -304,7 +332,14 @@ struct ContentView: View {
         }
         .onChange(of: stickyHeaderKey) { _ in refreshStickyHeader() }
         .onChange(of: colorScheme) { newValue in
-            tabs.applyTheme(editorTheme(for: newValue))
+            tabs.reapplyCurrentTheme(colorScheme: newValue)
+            // `newValue`, no `colorScheme`: dentro de onChange (API de macOS 13) la vista todavía
+            // tiene el valor anterior y la vista previa quedaba con el tema opuesto.
+            refreshPreview(colorScheme: newValue)
+        }
+        .onChange(of: preferences.appearanceMode) { mode in applyAppearance(mode) }
+        .onChange(of: themeSelectionKey) { _ in
+            tabs.reapplyCurrentTheme(colorScheme: colorScheme)
             refreshPreview()
         }
         .onChange(of: activeDocumentKey) { _ in
@@ -364,7 +399,11 @@ struct ContentView: View {
             ColumnEditorSheet(editor: tabs.editor) { tabs.showColumnEditor = false }
         }
         .onAppear {
-            tabs.applyTheme(editorTheme(for: colorScheme))
+            // Async: que la ventana principal y la sesión restaurada aparezcan primero.
+            if WhatsNewModel.shared.consumeOpenAtLaunch() {
+                DispatchQueue.main.async { openWindow(id: whatsNewWindowID) }
+            }
+            tabs.reapplyCurrentTheme(colorScheme: colorScheme)
             preview.onJumpToSourceLine = { line in jumpToSourceLine(line) }
             MarkdownImages.installPasteMonitor(tabs: tabs)
             TabKeyRouter.install(tabs: tabs)
@@ -539,7 +578,8 @@ struct ContentView: View {
         }
     }
 
-    private func refreshPreview() {
+    private func refreshPreview(colorScheme scheme: ColorScheme? = nil) {
+        let colorScheme = scheme ?? self.colorScheme
         let previewVisible = tabs.activePreviewMode != .editor
         if previewVisible, let document = tabs.activeDocument, tabs.activeDocumentIsTable {
             csvTable.refreshNow(editor: tabs.editor, document: document)
@@ -794,6 +834,11 @@ struct ContentView: View {
             lockPulseScale = 1.0
         }
     }
+}
+
+private struct ThemeSelectionKey: Equatable {
+    let light: String
+    let dark: String
 }
 
 private func markdownTheme(for colorScheme: ColorScheme) -> MarkdownTheme {

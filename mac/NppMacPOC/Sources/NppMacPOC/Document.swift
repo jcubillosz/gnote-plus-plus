@@ -1,5 +1,6 @@
 import AppKit
 import Scintilla
+import SwiftUI
 
 /// Un documento abierto (una pestaña). Wrappea un puntero de documento Scintilla liviano
 /// (SCI_CREATEDOCUMENT) — el ScintillaView es uno solo y compartido; cambiar de pestaña es
@@ -97,6 +98,27 @@ struct ViewState: Codable, Equatable {
     var selection: String
     var firstVisibleLine: Int
     var xOffset: Int
+}
+
+/// Scroll a aplicar al activar un documento. El scroll horizontal (xOffset) y la primera
+/// línea visible son de la VISTA, no del documento: SCI_SETDOCPOINTER no los toca
+/// (Editor::SetDocPointer, scintilla/src/Editor.cxx). Sin viewState (documento recién abierto)
+/// el documento heredaba el xOffset del anterior: con la pestaña previa desplazada a la derecha
+/// en una línea larga, un archivo de líneas cortas abierto desde el árbol se veía en blanco
+/// (bug "no se renderiza el contenido", ver docs/superpowers/specs/2026-11-27-bugs-abiertos-analisis.md).
+/// Con ajuste de línea el xOffset guardado sin ajuste no aplica y no hay barra horizontal para
+/// volver: se fuerza 0, como Notepad++ (restoreCurrentPosPreStep solo lo aplica sin wrap).
+func restoredScroll(for viewState: ViewState?, wrapping: Bool) -> (firstVisibleLine: Int, xOffset: Int) {
+    guard let viewState else { return (0, 0) }
+    return (max(0, viewState.firstVisibleLine), wrapping ? 0 : max(0, viewState.xOffset))
+}
+
+/// Aplica `restoredScroll` al documento adjunto a `editor` (el ajuste de línea ya aplicado).
+func applyRestoredScroll(_ viewState: ViewState?, to editor: ScintillaView) {
+    let wrapping = ScintillaView.directCall(editor, message: SCI_GETWRAPMODE, wParam: 0, lParam: 0) != SC_WRAP_NONE
+    let scroll = restoredScroll(for: viewState, wrapping: wrapping)
+    _ = ScintillaView.directCall(editor, message: SCI_SETFIRSTVISIBLELINE, wParam: uptr_t(scroll.firstVisibleLine), lParam: 0)
+    _ = ScintillaView.directCall(editor, message: SCI_SETXOFFSET, wParam: uptr_t(scroll.xOffset), lParam: 0)
 }
 
 final class TabsViewModel: ObservableObject {
@@ -493,19 +515,19 @@ final class TabsViewModel: ObservableObject {
         )
     }
 
-    /// Reaplica selección y scroll guardados. Sin viewState (documento recién creado) no
-    /// hace nada y el documento arranca como Scintilla lo deja por defecto (inicio, sin
-    /// selección). Deliberadamente sin SCROLLCARET/GOTOPOS después: eso movería el scroll
-    /// para asegurar que el caret sea visible, pisando el xOffset/firstVisibleLine exactos
-    /// que se acaban de restaurar.
+    /// Reaplica selección y scroll guardados. Deliberadamente sin SCROLLCARET/GOTOPOS después:
+    /// eso movería el scroll para asegurar que el caret sea visible, pisando el
+    /// xOffset/firstVisibleLine exactos que se acaban de restaurar.
+    /// El scroll se aplica SIEMPRE, también sin viewState (documento recién abierto): ver
+    /// `restoredScroll`.
     /// No-private: SessionStore (Task 13) la reaplica explícitamente tras activar la
     /// pestaña restaurada como activa, para el caso en que activate(at:) hace early-return
     /// por ya estar en ese índice (última pestaña abierta == pestaña activa guardada).
     func restoreViewState(of document: Document) {
-        guard let viewState = document.viewState else { return }
-        setSelectionSerialized(editor, viewState.selection)
-        _ = ScintillaView.directCall(editor, message: SCI_SETFIRSTVISIBLELINE, wParam: uptr_t(viewState.firstVisibleLine), lParam: 0)
-        _ = ScintillaView.directCall(editor, message: SCI_SETXOFFSET, wParam: uptr_t(viewState.xOffset), lParam: 0)
+        if let viewState = document.viewState {
+            setSelectionSerialized(editor, viewState.selection)
+        }
+        applyRestoredScroll(document.viewState, to: editor)
     }
 
     /// Se llama desde los callbacks SCN_SAVEPOINTLEFT/SCN_SAVEPOINTREACHED de Scintilla (vía
@@ -769,6 +791,10 @@ final class TabsViewModel: ObservableObject {
             return languageProfile(byLanguageName: name, theme: theme)
         }
         return languageProfile(forExtension: document.url?.pathExtension ?? "", theme: theme)
+    }
+
+    func reapplyCurrentTheme(colorScheme: ColorScheme) {
+        applyTheme(editorTheme(for: colorScheme))
     }
 
     func applyTheme(_ theme: EditorTheme) {

@@ -67,7 +67,7 @@ extension TabsViewModel {
         let theme = theme ?? currentTheme
         // El E8E8FF del tema claro es indistinguible del tinte de bloqueo (E8EFF9).
         let lockedBack = activeDocument?.isLocked == true
-            ? hexRRGGBBToScintillaBGR(theme == .dark ? "1C2F4D" : "D3DFF2") : nil
+            ? hexRRGGBBToScintillaBGR(theme.isDark ? "1C2F4D" : "D3DFF2") : nil
         guard preferences.highlightCurrentLine,
               let back = lockedBack ?? globalBackColour(name: "Current line background colour", theme: theme) else {
             _ = ScintillaView.directCall(editor, message: SCI_RESETELEMENTCOLOUR, wParam: uptr_t(SC_ELEMENT_CARET_LINE_BACK), lParam: 0)
@@ -90,9 +90,10 @@ extension TabsViewModel {
         // Notepad++ hace lo mismo (ScintillaEditView.cpp:3192): sin color propio para la
         // selección inactiva, con el foco en la barra de búsqueda la coincidencia actual se pinta
         // con el gris del sistema (unemphasizedSelectedTextBackgroundColor) en vez del del tema.
-        // Sin el estilo en el tema se resetea, para no heredar el color del tema anterior.
-        let selection = globalStyle(name: "Selected text colour", theme: theme)?.back
+        // Sin el estilo en el tema se usa el del tema base; si tampoco, se resetea.
+        let selection = (globalStyle(name: "Selected text colour", theme: theme) ?? globalStyle(name: "Selected text colour", theme: theme.base))?.back
         let multi = globalBackColour(name: "Multi-selected text color", theme: theme)
+            ?? globalBackColour(name: "Multi-selected text color", theme: theme.base)
         for (colour, elements) in [(selection, [SC_ELEMENT_SELECTION_BACK, SC_ELEMENT_SELECTION_INACTIVE_BACK]),
                                    (multi, [SC_ELEMENT_SELECTION_ADDITIONAL_BACK, SC_ELEMENT_SELECTION_INACTIVE_ADDITIONAL_BACK])] {
             for element in elements {

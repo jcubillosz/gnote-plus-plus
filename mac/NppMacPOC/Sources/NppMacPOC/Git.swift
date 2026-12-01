@@ -51,8 +51,19 @@ enum GitTool {
                     completion: @escaping (Result<ExternalProcess.Output, ExternalProcessError>?) -> Void) {
         resolveExecutable { git in
             guard let git else { completion(nil); return }
-            ExternalProcess.run(git, args: args, stdin: stdin, cwd: cwd, env: environment, timeout: timeout) {
-                completion($0)
+            // Leer la configuración no ejecuta nada; se relee en cada comando porque un include
+            // o un `git config` del usuario puede cambiarla en cualquier momento. Si falla (no es
+            // repo, timeout), igual se anula fsmonitor.
+            ExternalProcess.run(git, args: ["config", "-l", "-z", "--name-only"], stdin: nil, cwd: cwd,
+                                env: environment, timeout: timeout) { configResult in
+                var keys: [String] = []
+                if case .success(let output) = configResult, output.status == 0 {
+                    keys = parseGitConfigKeys(output.stdout)
+                }
+                ExternalProcess.run(git, args: gitSafetyArguments(configKeys: keys) + args, stdin: stdin, cwd: cwd,
+                                    env: environment, timeout: timeout) {
+                    completion($0)
+                }
             }
         }
     }

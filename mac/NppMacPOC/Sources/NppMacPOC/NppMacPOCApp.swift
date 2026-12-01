@@ -15,6 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var pendingLaunchURLs: [URL] = []
     private var didConsumeLaunchURLs = false
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        applyAppearance()
+        // `static let` es perezoso: sin este acceso Sparkle no arrancaría hasta abrir el menú.
+        _ = Updater.controller
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         if didConsumeLaunchURLs {
             for url in urls {
@@ -140,6 +146,8 @@ struct NppMacPOCApp: App {
     @State private var didRestoreSession = false
 
     init() {
+        // Antes de cualquier otra cosa: AppleLanguages se lee al cargar los bundles.
+        syncAppleLanguages(AppLanguage(rawValue: UserDefaults.standard.string(forKey: "app.language") ?? "") ?? .system)
         let editor = ContextMenuScintillaView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
         self.editor = editor
         // Margen 1 = números de línea (margen 0 queda para markers/breakpoints a futuro).
@@ -160,6 +168,7 @@ struct NppMacPOCApp: App {
         _recentFiles = StateObject(wrappedValue: recents)
         _recentFolders = StateObject(wrappedValue: recentDirs)
         _tabs = StateObject(wrappedValue: TabsViewModel(editor: editor, preferences: prefs, recentFiles: recents))
+        WhatsNewModel.shared.prepareAtLaunch(isExistingUser: DonationPrompt.hasRecordedFirstLaunch)
         DonationPrompt.registerFirstLaunchIfNeeded()
     }
 
@@ -202,5 +211,10 @@ struct NppMacPOCApp: App {
             AboutView()
         }
         .windowResizability(.contentSize)
+
+        Window(L("Novedades de GNote++"), id: whatsNewWindowID) {
+            WhatsNewView(model: WhatsNewModel.shared)
+        }
+        .defaultSize(width: 560, height: 560)
     }
 }

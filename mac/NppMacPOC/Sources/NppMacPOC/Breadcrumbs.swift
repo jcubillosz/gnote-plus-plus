@@ -69,6 +69,7 @@ struct BreadcrumbBar: View {
     let root: URL?
     let onRevealFolder: (URL) -> Void
     let onJumpToLine: (Int) -> Void
+    @Environment(\.chromePalette) private var palette
 
     static let height: CGFloat = 22
 
@@ -112,10 +113,12 @@ struct BreadcrumbBar: View {
         }
         .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Pegada al editor: con tema toma su fondo; sin tema sigue transparente como siempre.
+        .background { palette.isThemed ? palette.background : Color.clear }
     }
 
     private var separator: some View {
-        Text("›").foregroundStyle(.secondary)
+        Text("›").foregroundStyle(palette.secondaryTextStyle)
     }
 
     /// Carpetas entre la raíz y el archivo, cada una con su URL para revelarla en el árbol.

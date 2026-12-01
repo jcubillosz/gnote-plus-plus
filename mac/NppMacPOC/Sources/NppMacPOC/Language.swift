@@ -366,7 +366,7 @@ private func setLexerProperty(_ editor: ScintillaView, _ key: String, _ value: S
 /// esa misma función, el tinte sobrevive a cambios de tema, lenguaje o preferencias sin volver
 /// a tocar SCI_SETREADONLY.
 func applyLockTint(_ editor: ScintillaView, theme: EditorTheme) {
-    let tintHex = theme == .dark ? "0F1B2E" : "E8EFF9"
+    let tintHex = theme.isDark ? "0F1B2E" : "E8EFF9"
     guard let tint = hexRRGGBBToScintillaBGR(tintHex) else { return }
     for style in 0...STYLE_MAX where style != STYLE_LINENUMBER && style != STYLE_BRACELIGHT && style != STYLE_BRACEBAD {
         _ = ScintillaView.directCall(editor, message: SCI_STYLESETBACK, wParam: uptr_t(style), lParam: tint)

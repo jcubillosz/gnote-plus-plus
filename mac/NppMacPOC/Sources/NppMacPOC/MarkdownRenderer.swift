@@ -68,7 +68,7 @@ func renderMarkdownDocument(
     // los llamadores (preview, imprimir, exportar) ya corren ahí; assumeIsolated lo
     // verifica en runtime en vez de suponerlo.
     let body = MainActor.assumeIsolated {
-        decorateFencedCodeBlocks(fragment, theme: theme == .dark ? EditorTheme.dark : .light)
+        decorateFencedCodeBlocks(fragment, theme: editorTheme(for: theme == .dark ? .dark : .light))
     }
 
     // `default-src 'none'` corta toda carga remota: sin esto una imagen remota

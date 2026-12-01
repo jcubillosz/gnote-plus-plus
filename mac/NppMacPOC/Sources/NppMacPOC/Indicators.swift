@@ -67,7 +67,9 @@ func applyIndicatorColours(_ editor: ScintillaView, theme: EditorTheme) {
         (INDICATOR_REGEX_GROUP, "Find Mark Style", 0x0000FF),
     ]
     for (indicator, name, fallback) in table {
-        let colour = globalBackColour(name: name, theme: theme) ?? fallback
+        // Muchos temas de Notepad++ no traen todos los estilos de resaltado: se toma el del tema
+        // base del mismo tipo antes que el respaldo fijo, pensado para fondo claro.
+        let colour = globalBackColour(name: name, theme: theme) ?? globalBackColour(name: name, theme: theme.base) ?? fallback
         _ = ScintillaView.directCall(editor, message: SCI_INDICSETFORE, wParam: uptr_t(indicator), lParam: colour)
     }
 }

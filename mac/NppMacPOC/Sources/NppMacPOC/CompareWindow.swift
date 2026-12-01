@@ -17,15 +17,15 @@ private struct ComparePalette {
     let intraLeft: NSColor, intraRight: NSColor
 
     static func of(_ theme: EditorTheme) -> ComparePalette {
-        switch theme {
-        case .light:
+        switch theme.isDark {
+        case false:
             return ComparePalette(added: NSColor(srgbRed: 0.18, green: 0.70, blue: 0.30, alpha: 0.22),
                                   deleted: NSColor(srgbRed: 0.90, green: 0.20, blue: 0.20, alpha: 0.20),
                                   modified: NSColor(srgbRed: 0.95, green: 0.70, blue: 0.10, alpha: 0.25),
                                   filler: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.12),
                                   intraLeft: NSColor(srgbRed: 0.85, green: 0.15, blue: 0.15, alpha: 1),
                                   intraRight: NSColor(srgbRed: 0.10, green: 0.60, blue: 0.20, alpha: 1))
-        case .dark:
+        case true:
             return ComparePalette(added: NSColor(srgbRed: 0.25, green: 0.75, blue: 0.35, alpha: 0.22),
                                   deleted: NSColor(srgbRed: 0.95, green: 0.30, blue: 0.30, alpha: 0.22),
                                   modified: NSColor(srgbRed: 0.95, green: 0.70, blue: 0.15, alpha: 0.20),

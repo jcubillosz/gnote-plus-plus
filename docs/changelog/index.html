@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GNote++ release notes — what's new in each version</title>
-<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.5.1.">
+<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.6.0.">
 <link rel="canonical" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="en" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="es" href="https://jcubillosz.github.io/gnote-plus-plus/es/changelog/">
@@ -34,7 +34,7 @@
     </div>
     <div class="page-head">
       <h1>What's new</h1>
-      <p class="lede">Every GNote++ release, newest first. The current version is 1.5.1.</p>
+      <p class="lede">Every GNote++ release, newest first. The current version is 1.6.0.</p>
       <div class="actions">
         <a class="button button-primary" href="https://github.com/jcubillosz/gnote-plus-plus/releases/latest">Download for Mac</a>
       </div>
@@ -43,6 +43,22 @@
 </header>
 
 <main class="wrap changelog">
+  <article class="release" id="v1-6-0">
+    <h2><a href="#v1-6-0">1.6.0</a></h2>
+    <p class="release-date"><time datetime="2026-12-01">2026-12-01</time></p>
+    <ul>
+      <li><strong>App language</strong> selectable (System / Español / English) in Settings; applied on restart, with a <strong>Restart now</strong> button.</li>
+      <li><strong>Settings by category</strong>: General, Appearance, Font, Editor, View, Markdown and Git. The View menu is shorter: set-once options moved to Settings (View → View Settings…).</li>
+      <li><strong>Themes</strong>: System / Light / Dark mode plus a light and a dark theme of your choice among 20+ Notepad++ themes, with a color preview.</li>
+      <li><strong>GNote++ icons</strong> in the toolbar, sidebar, Markdown bar and Settings; the system icons are still available.</li>
+      <li><strong>Security:</strong> opening a folder with a git repository can no longer run programs defined in that repository's configuration (<code>core.fsmonitor</code>, filters, <code>textconv</code>).</li>
+      <li><strong>Folder trust:</strong> tools shipped by a project (formatters in <code>node_modules</code>, <code>.venv</code>, and the prettier configuration) ask for permission before running; without trust the system tool is used without that configuration. Trusted folders are managed in Settings → General.</li>
+      <li><strong>Check for updates</strong> (GNote++ → Check for Updates…, and automatic in Settings → General) using Sparkle.</li>
+      <li><strong>The interface follows the theme colors</strong> (tabs, sidebar, find and Markdown bars, status bar); it can be turned off in Settings → Appearance.</li>
+      <li><strong>What's New</strong>: after an update, a window shows what changed once; also in GNote++ → What's New in GNote++….</li>
+      <li><strong>Fixes:</strong> the Markdown preview kept the opposite theme when switching between light and dark; a freshly opened file could look blank by inheriting the previous tab's horizontal scroll; snippets with CRLF line endings inserted two line breaks; the tab bar could end up under the toolbar.</li>
+    </ul>
+  </article>
   <article class="release" id="v1-5-1">
     <h2><a href="#v1-5-1">1.5.1</a></h2>
     <p class="release-date"><time datetime="2026-11-29">2026-11-29</time></p>

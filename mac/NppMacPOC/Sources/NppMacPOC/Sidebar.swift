@@ -31,6 +31,7 @@ struct SidebarView: View {
     @State private var expandedFolders: Set<URL> = []
     @State private var draftName: String = ""
     @FocusState private var renameFieldFocused: Bool
+    @Environment(\.chromePalette) private var palette
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,6 +54,10 @@ struct SidebarView: View {
                 FindInFilesView(model: findInFiles, root: fileTree.root?.url, overrides: findOverrides, onOpenMatch: onOpenMatch, onOpenDocumentMatch: onOpenDocumentMatch, onReplaceAll: onReplaceInFiles)
             }
         }
+        // Las listas pintan su propio fondo encima: se oculta solo con tema, para que se vea el
+        // fondo de margen y no el material translúcido del sidebar.
+        .scrollContentBackground(palette.isThemed ? .hidden : .automatic)
+        .background { palette.isThemed ? palette.raisedBackground : Color.clear }
         // pendingRenameURL es la señal de Task 6 (crear archivo/carpeta nuevo) para
         // arrancar directo en modo rename en esa fila; se limpia acá una vez consumida.
         // Vive fuera de filesPane para no perderse si el sidebar está en la pestaña Esquema.
@@ -81,7 +86,7 @@ struct SidebarView: View {
                     Button {
                         fileTree.refresh()
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        GIcon(.refresh, size: 14)
                     }
                     .buttonStyle(.borderless)
                     .help(L("Refrescar"))
@@ -93,11 +98,10 @@ struct SidebarView: View {
             }
         } else {
             VStack(spacing: 8) {
-                Image(systemName: "folder")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                GIcon(.files, size: 32)
+                    .foregroundStyle(palette.secondaryTextStyle)
                 Text(L("Abre una carpeta para navegar sus archivos"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondaryTextStyle)
                     .multilineTextAlignment(.center)
                     .font(.callout)
             }
@@ -144,7 +148,7 @@ struct SidebarView: View {
             if node.isDirectory && !isRoot {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondaryTextStyle)
                     .rotationEffect(.degrees(expandedFolders.contains(node.id) ? 90 : 0))
                     .frame(width: 12)
             } else if depth > 0 {
@@ -174,8 +178,8 @@ struct SidebarView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            dropTargetID == node.id ? Color.accentColor.opacity(0.35)
-                : hoveredID == node.id ? Color.accentColor.opacity(0.15) : Color.clear
+            dropTargetID == node.id ? palette.rowFill(0.35)
+                : hoveredID == node.id ? palette.rowFill(0.15) : Color.clear
         )
         .contentShape(Rectangle())
         .onDrag {
@@ -343,13 +347,14 @@ struct SidebarView: View {
 private struct FileTreeRowLabel: View {
     let node: FileNode
     @ObservedObject var gitStatus: GitStatusModel
+    @Environment(\.chromePalette) private var palette
 
     var body: some View {
         if node.isDirectory {
             HStack(spacing: 4) {
-                Label(node.name, systemImage: "folder")
+                Label { Text(node.name).themedForeground(palette.text) } icon: { Image(systemName: "folder") }
                 if gitStatus.folderHasChanges(node.url) {
-                    Text("•").foregroundStyle(.secondary).help(L("Contiene cambios de git"))
+                    Text("•").foregroundStyle(palette.secondaryTextStyle).help(L("Contiene cambios de git"))
                 }
             }
         } else {
@@ -359,7 +364,7 @@ private struct FileTreeRowLabel: View {
                     .foregroundStyle(Self.color(status))
                     .help(Self.legend(status))
             } else {
-                Label(node.name, systemImage: "doc.text")
+                Label { Text(node.name).themedForeground(palette.text) } icon: { Image(systemName: "doc.text") }
             }
         }
     }
@@ -391,6 +396,7 @@ private struct OutlineSectionView: View {
     @ObservedObject var statusBar: StatusBarViewModel
     let onJumpToLine: (Int) -> Void
     @State private var hoveredLine: Int?
+    @Environment(\.chromePalette) private var palette
     @State private var collapsed: Set<String> = []
     /// nil = todos los niveles.
     @State private var maxLevel: Int?
@@ -398,7 +404,7 @@ private struct OutlineSectionView: View {
     var body: some View {
         if outline.mode == .unsupported || outline.items.isEmpty {
             Text(emptyMessage)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondaryTextStyle)
                 .font(.callout)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -438,7 +444,7 @@ private struct OutlineSectionView: View {
                 maxLevel = nil
             } label: { Image(systemName: "chevron.up.chevron.down") }
                 .help(L("Plegar todo"))
-            Button { collapsed = []; maxLevel = nil } label: { Image(systemName: "list.bullet.indent") }
+            Button { collapsed = []; maxLevel = nil } label: { GIcon(.outline, size: 14) }
                 .help(L("Desplegar todo"))
             Spacer()
             Menu {
@@ -481,7 +487,7 @@ private struct OutlineSectionView: View {
             }
             Text(item.title)
             .font(item.level == 1 ? .body.weight(.semibold) : .body)
-            .foregroundStyle(item.level > 2 ? .secondary : .primary)
+            .foregroundStyle(item.level > 2 ? palette.secondaryTextStyle : palette.textStyle)
             .lineLimit(1)
             .truncationMode(.tail)
         }
@@ -490,8 +496,8 @@ private struct OutlineSectionView: View {
             .padding(.vertical, 1)
             .background(
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(isCurrent ? Color.accentColor.opacity(0.25)
-                          : hoveredLine == item.line ? Color.accentColor.opacity(0.12) : Color.clear)
+                    .fill(isCurrent ? palette.rowFill(0.25)
+                          : hoveredLine == item.line ? palette.rowFill(0.12) : Color.clear)
             )
             .contentShape(Rectangle())
             .onHover { hovering in

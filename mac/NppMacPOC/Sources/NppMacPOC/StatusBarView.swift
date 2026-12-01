@@ -7,6 +7,7 @@ struct StatusBarView: View {
     @ObservedObject var statusBar: StatusBarViewModel
     // Anidado en TabsViewModel: se observa directo para ver isRecording.
     @ObservedObject var macros: MacroRecorder
+    @Environment(\.chromePalette) private var palette
 
     var body: some View {
         HStack(spacing: 0) {
@@ -47,7 +48,7 @@ struct StatusBarView: View {
         }
         .frame(height: 22)
         .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-        .background(.bar)
+        .foregroundStyle(palette.secondaryTextStyle)
+        .background(palette.raised(or: .bar))
     }
 }

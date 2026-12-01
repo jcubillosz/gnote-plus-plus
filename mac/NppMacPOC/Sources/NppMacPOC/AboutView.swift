@@ -22,7 +22,8 @@ private let credits: [Credit] = [
     Credit(component: "Scintilla · Lexilla", author: "Neil Hodgson", license: "HPND"),
     Credit(component: "uchardet", author: "Mozilla · Free Software Foundation", license: "MPL-1.1"),
     Credit(component: "pugixml", author: "Arseny Kapoulkine", license: "MIT"),
-    Credit(component: "cmark-gfm", author: "John MacFarlane · GitHub", license: "BSD-2")
+    Credit(component: "cmark-gfm", author: "John MacFarlane · GitHub", license: "BSD-2"),
+    Credit(component: "Sparkle", author: "Andy Matuschak · Sparkle Project", license: "MIT")
 ]
 
 struct AboutView: View {

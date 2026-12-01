@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TabBarView: View {
     @ObservedObject var tabs: TabsViewModel
+    @Environment(\.chromePalette) private var palette
     @State private var contentWidth: CGFloat = 0
     @State private var viewportWidth: CGFloat = 0
     /// Pestaña que las flechas ‹ › dejan pegada al borde izquierdo. SwiftUI no expone el
@@ -48,6 +49,7 @@ struct TabBarView: View {
                         }
                     }
                     .background { WidthReader { contentWidth = $0 } }
+                    .background { TabStripProbe() }
                 }
                 .background { WidthReader { viewportWidth = $0 } }
                 if isOverflowing {
@@ -69,8 +71,7 @@ struct TabBarView: View {
         // area por defecto (ignoresSafeAreaEdges: .all) y, con la toolbar transparente de
         // macOS 26, pintaba hacia arriba hasta el borde de la ventana (bug intermitente de QA:
         // "el color de la pestaña activa se extiende hasta arriba").
-        .background { Rectangle().fill(.bar) }
-        .background { TabBarGeometryProbe() }
+        .background { Rectangle().fill(palette.raised(or: .bar)) }
     }
 
     static let height: CGFloat = 32
@@ -199,24 +200,88 @@ private struct WidthReader: View {
     }
 }
 
-/// Diagnóstico temporal del bug intermitente de la barra de pestañas (no reproducible a
-/// demanda): si la barra deja de medir su alto fijo o se desplaza verticalmente respecto de
-/// la primera medición, lo deja en stderr (correr el binario directo para verlo). Quitar
-/// cuando se identifique la causa.
-private struct TabBarGeometryProbe: View {
-    @State private var initialMinY: CGFloat?
+/// Diagnóstico temporal del bug intermitente de la barra de pestañas (ver
+/// docs/superpowers/specs/2026-11-27-bugs-abiertos-analisis.md). Va DENTRO del ScrollView: el
+/// frame SwiftUI de la barra mide siempre 32 pt aunque el NSScrollView de AppKit que la dibuja
+/// se extienda bajo la toolbar o desplace su contenido, que es justo lo que el diagnóstico
+/// anterior (GeometryReader sobre la barra) no podía ver. Escribe a stderr solo cuando cambia el
+/// estado anómalo (correr el binario directo para verlo). Quitar cuando se cierre el bug.
+private struct TabStripProbe: NSViewRepresentable {
+    func makeNSView(context: Context) -> ProbeView { ProbeView() }
+    func updateNSView(_ view: ProbeView, context: Context) { view.check() }
 
-    var body: some View {
-        GeometryReader { proxy in
-            let frame = proxy.frame(in: .global)
-            Color.clear
-                .onAppear { initialMinY = frame.minY }
-                .onChange(of: frame) { newFrame in
-                    let shifted = initialMinY.map { abs($0 - newFrame.minY) > 0.5 } ?? false
-                    guard shifted || abs(newFrame.height - TabBarView.height) > 0.5 else { return }
-                    let message = "[DEBUG-TABBAR] frame=\(newFrame) initialMinY=\(initialMinY ?? -1) window=\(NSApp.keyWindow?.frame ?? .zero)\n"
-                    FileHandle.standardError.write(message.data(using: .utf8)!)
-                }
+    final class ProbeView: NSView {
+        private var observers: [NSObjectProtocol] = []
+        private var lastReport: String?
+        private var pending: DispatchWorkItem?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            check()
+        }
+
+        override func setFrameOrigin(_ newOrigin: NSPoint) {
+            super.setFrameOrigin(newOrigin)
+            check()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            let center = NotificationCenter.default
+            let names: [Notification.Name] = [NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification,
+                                              NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification]
+            for name in names {
+                observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in self?.check() })
+            }
+            if let scroll = enclosingScrollView {
+                scroll.postsFrameChangedNotifications = true
+                scroll.contentView.postsBoundsChangedNotifications = true
+                observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: scroll, queue: .main) { [weak self] _ in self?.check() })
+                observers.append(center.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.check() })
+            }
+            check()
+        }
+
+        deinit {
+            pending?.cancel()
+            observers.forEach(NotificationCenter.default.removeObserver)
+        }
+
+        /// Un cambio de toolbar o de ventana deja estados intermedios durante un pase de layout;
+        /// solo interesa lo que sigue mal medio segundo después.
+        func check() {
+            pending?.cancel()
+            let item = DispatchWorkItem { [weak self] in self?.evaluate() }
+            pending = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: item)
+        }
+
+        private func evaluate() {
+            // Sin pestañas el HStack mide 0 × 0: nada que medir.
+            guard let window, let scroll = enclosingScrollView, bounds.width > 0 else { return }
+            // Coordenadas de ventana (origen abajo): maxY es el borde superior.
+            let tabs = convert(bounds, to: nil)
+            let strip = scroll.convert(scroll.bounds, to: nil)
+            let visible = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
+            let toolbarBottom = window.contentLayoutRect.maxY
+            var problems: [String] = []
+            if abs(tabs.height - TabBarView.height) > 0.5 { problems.append("alto≠\(Int(TabBarView.height))") }
+            if tabs.maxY > toolbarBottom + 0.5 { problems.append("pestañas bajo la toolbar") }
+            if strip.maxY > toolbarBottom + 0.5 { problems.append("NSScrollView bajo la toolbar") }
+            if abs(scroll.contentInsets.top) > 0.5 { problems.append("contentInsets.top=\(scroll.contentInsets.top)") }
+            if tabs.minY < visible.minY - 0.5 || tabs.maxY > visible.maxY + 0.5 { problems.append("pestañas fuera del área visible") }
+            let report = problems.isEmpty ? nil : "[DEBUG-TABBAR] \(problems.joined(separator: ", ")) tabs=\(tabs) strip=\(strip) "
+                + "visible=\(visible) clipOrigin=\(scroll.contentView.bounds.origin) toolbarBottom=\(toolbarBottom) "
+                + "fullScreen=\(window.styleMask.contains(.fullScreen)) toolbarVisible=\(window.toolbar?.isVisible ?? false) "
+                + "window=\(window.frame)\n"
+            guard report != lastReport else { return }
+            lastReport = report
+            FileHandle.standardError.write(Data((report ?? "[DEBUG-TABBAR] normal otra vez\n").utf8))
         }
     }
 }
@@ -233,6 +298,13 @@ private struct TabButton: View {
     let onMiddleClick: () -> Void
 
     @State private var isCloseHovering: Bool = false
+    @Environment(\.chromePalette) private var palette
+
+    /// Con tema, la activa toma el fondo del editor (las demás quedan con el de la barra).
+    private var tabFill: Color {
+        guard isActive else { return .clear }
+        return palette.isThemed ? palette.background : Color.accentColor.opacity(0.15)
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -242,11 +314,11 @@ private struct TabButton: View {
                 .font(.system(size: 12))
                 .italic(isMissing)
                 .strikethrough(isMissing)
-                .foregroundStyle(isMissing ? .secondary : .primary)
+                .foregroundStyle(isMissing ? palette.secondaryTextStyle : palette.textStyle)
                 .frame(maxWidth: 180)
             if isDirty {
                 Circle()
-                    .fill(Color.accentColor)
+                    .fill(palette.accent)
                     .frame(width: 6, height: 6)
             }
             Button(action: onClose) {
@@ -256,14 +328,15 @@ private struct TabButton: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .background(isCloseHovering ? Color.primary.opacity(0.1) : Color.clear)
+            .themedForeground(palette.text)
+            .background(isCloseHovering ? (palette.text ?? .primary).opacity(0.1) : Color.clear)
             .clipShape(Circle())
             .onHover { isCloseHovering = $0 }
         }
         .padding(.horizontal, 10)
         .frame(height: TabBarView.height)
         // Closure, no `.background(Color)`: ver el comentario de la barra sobre safe area.
-        .background { Rectangle().fill(isActive ? Color.accentColor.opacity(0.15) : Color.clear) }
+        .background { Rectangle().fill(tabFill) }
         .contentShape(Rectangle())
         .help(fullPath)
         .onTapGesture(perform: onSelect)

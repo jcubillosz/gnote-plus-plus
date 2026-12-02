@@ -39,6 +39,8 @@ let SCI_SETMARGINTYPEN: UInt32 = 2240
 let SCI_SETMARGINWIDTHN: UInt32 = 2242
 let SCI_SETWRAPMODE: UInt32 = 2268
 let SCI_GETWRAPMODE: UInt32 = 2269
+let SCI_HIDELINES: UInt32 = 2227
+let SCI_WRAPCOUNT: UInt32 = 2235
 let SCI_APPENDTEXT: UInt32 = 2282
 let SCI_SETDOCPOINTER: UInt32 = 2358
 let SCI_CREATEDOCUMENT: UInt32 = 2375
@@ -115,6 +117,7 @@ let SCN_URIDROPPED: Int32 = 2015
 /// también se enciende por el recoloreo perezoso del lexer al hacer scroll, sin texto
 /// nuevo), acá se puede filtrar por el tipo exacto de cambio.
 let SCN_MODIFIED: Int32 = 2008
+let SCN_PAINTED: Int32 = 2013
 /// Flags de SCNotification.modificationType: solo estos dos representan una edición real
 /// de texto. SC_MOD_CHANGESTYLE (recoloreo del lexer) y el resto se ignoran a propósito.
 let SC_MOD_INSERTTEXT: Int = 0x1
@@ -367,6 +370,7 @@ let SC_ELEMENT_SELECTION_ADDITIONAL_BACK: Int = 13
 let SC_ELEMENT_SELECTION_INACTIVE_BACK: Int = 17
 let SC_ELEMENT_SELECTION_INACTIVE_ADDITIONAL_BACK: Int = 19
 let SCI_TEXTHEIGHT: UInt32 = 2279
+let SCI_POINTYFROMPOSITION: UInt32 = 2165
 let SCI_DOCLINEFROMVISIBLE: UInt32 = 2221
 let SCI_VISIBLEFROMDOCLINE: UInt32 = 2220
 

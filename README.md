@@ -72,9 +72,16 @@ Wine, no emulation. Signed and notarized by Apple.
   folder.
 - **Encoding and line-ending detection** (UTF-8, Latin-1, CRLF…) preserved on
   save; tabs, file tree, session restore, reload of files changed on disk.
+- **Large files** (logs, dumps of hundreds of MB) open as plain text with the
+  heavy features off; **convert to another encoding** (Latin-1 → UTF-8…);
+  **export and import settings**, snippets and macros.
 - Interface in English and Spanish; automatic updates.
 
 ![GNote++ code editor on macOS with file tree, tabs, syntax highlighting and minimap](docs/screenshots/editor.png)
+
+![Solarized Light theme: the editor, tabs and sidebar take the theme colors](docs/screenshots/themes.png)
+
+![A 14 MB server log opened in large file mode: plain text, "Large file" in the status bar](docs/screenshots/large-file.png)
 
 ![Find with highlight-all: every match marked in the code, dark theme](docs/screenshots/highlights.png)
 
@@ -114,34 +121,24 @@ Wine, no emulation. Signed and notarized by Apple.
 
 GNote++ is not affiliated with or endorsed by Notepad++.
 
-## What's new in 1.6.0
+## What's new in 1.7.0
 
-- **App language** selectable (System / Español / English) in Settings;
-  applied on restart, with a **Restart now** button.
-- **Settings by category**: General, Appearance, Font, Editor, View, Markdown
-  and Git. The View menu is shorter: set-once options moved to Settings
-  (View → View Settings…).
-- **Themes**: System / Light / Dark mode plus a light and a dark theme of your
-  choice among 20+ Notepad++ themes, with a color preview.
-- **GNote++ icons** in the toolbar, sidebar, Markdown bar and Settings; the
-  system icons are still available.
-- **Security:** opening a folder with a git repository can no longer run
-  programs defined in that repository's configuration (`core.fsmonitor`,
-  filters, `textconv`).
-- **Folder trust:** tools shipped by a project (formatters in `node_modules`,
-  `.venv`, and the prettier configuration) ask for permission before running;
-  without trust the system tool is used without that configuration. Trusted
-  folders are managed in Settings → General.
-- **Check for updates** (GNote++ → Check for Updates…, and automatic in
-  Settings → General) using Sparkle.
-- **The interface follows the theme colors** (tabs, sidebar, find and Markdown
-  bars, status bar); it can be turned off in Settings → Appearance.
-- **What's New**: after an update, a window shows what changed once; also in
-  GNote++ → What's New in GNote++….
-- **Fixes:** the Markdown preview kept the opposite theme when switching
-  between light and dark; a freshly opened file could look blank by inheriting the previous
-  tab's horizontal scroll; snippets with CRLF line endings inserted two line
-  breaks; the tab bar could end up under the toolbar.
+- **Large files:** files over 50 MB (configurable in Settings → Editor) open as
+  plain text without the heavy features — highlighting, word wrap, minimap,
+  spell checker, git, outline, continuous backup — so logs and dumps of hundreds
+  of MB can be opened, scrolled, searched and saved. The status bar shows
+  "Large file". Opening a file over 500 MB asks for confirmation.
+- **Export and import settings** (File → Export Settings… / Import Settings…):
+  preferences, snippets and macros in a JSON file, to move them to another Mac or
+  back them up. A copy of the current settings is saved before importing.
+  Trusted folders are never imported.
+- **Convert to another encoding** (Encoding → Convert to): keeps the text and
+  saves it in another encoding (e.g. Latin-1 → UTF-8); shows the line and column
+  of any character that doesn't fit.
+- **Fixes:** returning to a tab (or relaunching the app) with word wrap on now
+  shows the same line instead of landing above or below it; the editor can no
+  longer end up blank after closing every tab and opening another; clicking the
+  git margin to restore a block responds on the right strip.
 
 [Full release history](https://jcubillosz.github.io/gnote-plus-plus/changelog/)
 
@@ -175,41 +172,31 @@ la detección de codificación (uchardet) y las definiciones de lenguajes y tema
 
 ## Descargar
 
-**[GNote++.dmg — v1.6.0](releases/v1.6.0/GNote++.dmg)** (también en
-[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.6.0)).
+**[GNote++.dmg — v1.7.0](releases/v1.7.0/GNote++.dmg)** (también en
+[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.7.0)).
 Firmado con Developer ID y notarizado por Apple — se abre sin advertencias de
 Gatekeeper.
 
-### Novedades en 1.6.0
+### Novedades en 1.7.0
 
-- **Idioma de la app** elegible (Sistema / Español / English) en Ajustes; se
-  aplica al reiniciar, con botón **Reiniciar ahora**.
-- **Ajustes por categorías**: General, Apariencia, Fuente, Editor, Vista,
-  Markdown y Git. El menú Vista queda más corto: los ajustes "de una vez"
-  pasaron a Ajustes (Vista → Ajustes de vista…).
-- **Temas**: modo Sistema / Claro / Oscuro y un tema claro y otro oscuro a
-  elección entre más de 20 temas de Notepad++, con muestra de colores.
-- **Íconos propios** de GNote++ en la barra de herramientas, el panel lateral,
-  la barra Markdown y Ajustes; se puede volver a los del sistema.
-- **Seguridad:** abrir una carpeta con un repositorio git ya no puede ejecutar
-  programas definidos en la configuración de ese repositorio (`core.fsmonitor`,
-  filtros, `textconv`).
-- **Confianza de carpeta:** las herramientas que trae un proyecto (formateadores
-  en `node_modules`, `.venv`, y la configuración de prettier) piden permiso antes
-  de ejecutarse; sin confianza se usa la herramienta del sistema sin esa
-  configuración. Las carpetas de confianza se administran en Ajustes → General.
-- **Buscar actualizaciones** (GNote++ → Buscar actualizaciones…, y automático en
-  Ajustes → General) con Sparkle.
-- **La interfaz toma los colores del tema** (pestañas, panel lateral, barras de
-  búsqueda y Markdown, barra de estado); se puede desactivar en Ajustes →
-  Apariencia.
-- **Novedades**: después de actualizar, una ventana muestra una vez lo nuevo de
-  la versión; también en GNote++ → Novedades de GNote++….
-- **Correcciones:** la vista previa de Markdown quedaba con el tema opuesto al
-  cambiar entre claro y oscuro; un archivo recién abierto podía verse en blanco por heredar
-  el desplazamiento horizontal del anterior; los snippets con fin de línea CRLF
-  insertaban dos saltos; la barra de pestañas podía quedar bajo la barra de
-  herramientas.
+- **Archivos grandes:** los archivos de más de 50 MB (configurable en Ajustes →
+  Editor) se abren como texto plano y sin las funciones pesadas — coloreado,
+  ajuste de línea, minimapa, corrector, git, esquema, respaldo continuo — para
+  que logs y volcados de cientos de MB se puedan abrir, recorrer, buscar y
+  guardar. La barra de estado muestra "Archivo grande". Sobre 500 MB se pide
+  confirmación antes de abrir.
+- **Exportar e importar ajustes** (Archivo → Exportar ajustes… / Importar
+  ajustes…): preferencias, fragmentos y macros en un archivo JSON, para llevarlos
+  a otra Mac o respaldarlos. Antes de importar se guarda una copia de los
+  ajustes actuales. Las carpetas de confianza nunca se importan.
+- **Convertir a otra codificación** (Codificación → Convertir a): mantiene el
+  texto y lo guarda en otra codificación (por ejemplo Latin-1 → UTF-8); avisa
+  con línea y columna si algún carácter no cabe.
+- **Correcciones:** al volver a una pestaña (o al relanzar la app) con ajuste de
+  línea, la vista vuelve a la misma línea en vez de caer más arriba o más abajo;
+  el editor ya no puede quedar sin dibujarse al cerrar todas las pestañas y abrir
+  otra; el clic en el margen git para restaurar un bloque responde en la franja
+  correcta.
 
 [Historial completo de versiones](https://jcubillosz.github.io/gnote-plus-plus/es/changelog/)
 

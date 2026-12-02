@@ -54,11 +54,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Con respaldo, todo lo sin guardar queda en disco y vuelve al relanzar: no se
         // pregunta (como Notepad++). Si la escritura falla, cae a la alerta de siempre.
         let backupEnabled = tabs.preferences.backupEnabled
+        var backupCovered = false
         if backupEnabled, let fileTree, SessionBackup.flushSynchronously(tabs: tabs, fileTree: fileTree) {
             SessionStore.save(tabs: tabs, fileTree: fileTree)
-            return .terminateNow
+            backupCovered = true
         }
-        let dirty = tabs.dirtyDocuments
+        // Los archivos grandes no se respaldan: siguen preguntando aunque el respaldo esté activo.
+        let plan = quitPlan(dirty: tabs.dirtyDocuments, backupCovered: backupCovered, isLarge: \.isLargeFile)
+        let dirty = plan.listed
         guard !dirty.isEmpty else { return .terminateNow }
         bringMainWindowToFront()
         let alert = NSAlert()
@@ -72,10 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cancel.keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: L("Descartar cambios"))
         switch alert.runModal() {
-        case .alertFirstButtonReturn: return tabs.saveAll() ? .terminateNow : .terminateCancel
+        case .alertFirstButtonReturn: return tabs.saveAll(only: dirty) ? .terminateNow : .terminateCancel
         case .alertThirdButtonReturn:
             // Descartar: los respaldos (quizá parciales) no deben resucitar lo descartado.
-            if backupEnabled { SessionBackup.preferenceChanged(enabled: false, tabs: tabs) }
+            if backupEnabled, plan.discardMayDeleteBackups { SessionBackup.preferenceChanged(enabled: false, tabs: tabs) }
             return .terminateNow
         default: return .terminateCancel
         }
@@ -186,7 +189,6 @@ struct NppMacPOCApp: App {
                     fileTree.fileIndex = tabs.fileIndex
                     appDelegate.observeTerminationForSessionSave()
                     appDelegate.observeActivationForExternalChanges()
-                    GitHunkRevertController.shared.installMonitor(editor: editor, tabs: tabs)
                     // Restauración de sesión (Task 13): solo la primera vez que aparece la
                     // ventana principal — un onAppear repetido (ej. reabrir tras minimizar)
                     // no debe reabrir todo de nuevo.

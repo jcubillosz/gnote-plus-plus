@@ -37,6 +37,16 @@ final class SnippetStore: ObservableObject {
         }
     }
 
+    /// Reemplaza snippets.json con un JSON ya validado (importar ajustes). false si no decodifica.
+    func replaceFromJSON(_ data: Data) -> Bool {
+        guard decodeSnippetFile(data) != nil else { return false }
+        guard (try? data.write(to: Self.fileURL, options: .atomic)) != nil else { return false }
+        load()
+        return true
+    }
+
+    static func rawFileData() -> Data? { try? Data(contentsOf: fileURL) }
+
     func save(_ list: [Snippet]) {
         snippets = list
         try? encodeSnippetFile(list).write(to: Self.fileURL, options: .atomic)

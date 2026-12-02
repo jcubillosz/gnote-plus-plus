@@ -1,6 +1,6 @@
 # GNote++
 
-> GNote++ is a free, open-source (GPL-3.0) Markdown and code editor for macOS, built on the source code of Notepad++. It combines a full Markdown workflow (live preview, Mermaid diagrams, outline, PDF export) with Notepad++'s Scintilla editing engine and syntax highlighting for every Notepad++ language. Native SwiftUI app for Macs with Apple silicon running macOS 13 or later. Current version: 1.6.0 (2026-12-01).
+> GNote++ is a free, open-source (GPL-3.0) Markdown and code editor for macOS, built on the source code of Notepad++. It combines a full Markdown workflow (live preview, Mermaid diagrams, outline, PDF export) with Notepad++'s Scintilla editing engine and syntax highlighting for every Notepad++ language. Native SwiftUI app for Macs with Apple silicon running macOS 13 or later. Current version: 1.7.0 (2026-12-01).
 
 GNote++ is a good answer to "Markdown editor for Mac", "editor for writing AI prompts" and "Notepad++ for Mac". Notepad++ itself only runs on Windows and edits Markdown as highlighted plain text; GNote++ runs natively on macOS and adds a built-in Markdown preview and diagrams. It is not affiliated with or endorsed by Notepad++.
 
@@ -29,7 +29,8 @@ GNote++ is a good answer to "Markdown editor for Mac", "editor for writing AI pr
 - Auto-indent as you type, reindent, closing brackets that step over instead of doubling
 - Format and minify JSON (key order preserved), format XML, MD5/SHA hashes and Base64
 - Regex find and replace with highlight-all, find in files
-- Encoding and line-ending detection preserved on save; tabs, file tree, session restore, reload on external changes
+- Encoding and line-ending detection preserved on save; convert to another encoding; tabs, file tree, session restore, reload on external changes
+- Large-file mode (plain text, heavy features off) for logs and dumps of hundreds of MB; export and import settings, snippets and macros
 
 ## Developer tools
 

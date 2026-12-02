@@ -6,9 +6,9 @@ extension TabsViewModel {
     // MARK: - Cerrar
 
     @discardableResult
-    func saveAll() -> Bool {
+    func saveAll(only subset: [Document]? = nil) -> Bool {
         let original = activeDocument
-        for document in dirtyDocuments {
+        for document in dirtyDocuments where subset?.contains(where: { $0 === document }) ?? true {
             guard let i = documents.firstIndex(where: { $0 === document }) else { continue }
             activate(at: i)
             guard saveActive() else { return false }
@@ -94,7 +94,8 @@ extension TabsViewModel {
         let previousURL = document.url
         // charset de .editorconfig: solo en el primer guardado de un documento sin ruta.
         let previousEncoding = (document.encoding, document.encodingName)
-        if previousURL == nil, let charset = loadEditorConfig(for: url).props.charset,
+        // Una conversión elegida a mano ("Convertir a") manda sobre el charset.
+        if previousURL == nil, !document.pendingEncodingConversion, let charset = loadEditorConfig(for: url).props.charset,
            let (enc, name) = Self.encoding(forEditorConfigCharset: charset) {
             document.encoding = enc
             document.encodingName = name
@@ -124,7 +125,7 @@ extension TabsViewModel {
         // SCI_STYLECLEARALL pisa STYLE_LINENUMBER, el caret y la selección.
         if url.pathExtension.lowercased() != previousExtension {
             document.forcedLanguageName = nil
-            document.languageProfile = languageProfile(forExtension: url.pathExtension, theme: currentTheme)
+            document.languageProfile = profile(forExtension: url.pathExtension, of: document)
             reapplyPreferencesAndTheme()
         }
         // `documents` es @Published, pero Document es una clase: mutarle displayName
@@ -177,6 +178,7 @@ extension TabsViewModel {
             // Guardar resuelve cualquier cambio externo pendiente.
             document.pendingExternalConflict = false
             document.needsReload = false
+            document.pendingEncodingConversion = false
             document.isDirty = false
             SessionBackup.deleteBackup(of: document)
             SnippetStore.shared.documentSaved(at: url)

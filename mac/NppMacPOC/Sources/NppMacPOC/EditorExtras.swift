@@ -79,6 +79,7 @@ func setGitMarginVisible(_ editor: ScintillaView, _ visible: Bool) {
         _ = call(editor, SCI_MARKERDEFINE, marker, symbol)
     }
     _ = call(editor, SCI_SETMARGINWIDTHN, MARGIN_GIT, visible ? 4 : 0)
+    _ = call(editor, SCI_SETMARGINSENSITIVEN, MARGIN_GIT, visible ? 1 : 0)
 }
 
 /// Reinicia el historial del documento activo. Llamar justo después de SCI_EMPTYUNDOBUFFER:

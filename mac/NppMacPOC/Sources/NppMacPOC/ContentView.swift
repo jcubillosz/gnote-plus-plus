@@ -114,6 +114,10 @@ struct ContentView: View {
         ThemeSelectionKey(light: preferences.lightThemeID, dark: preferences.darkThemeID)
     }
 
+    private var showsDocumentMap: Bool {
+        preferences.showDocumentMap && tabs.activeIndex != nil && !tabs.activeDocumentIsLarge
+    }
+
     private var stickyHeaderKey: StickyHeaderKey {
         StickyHeaderKey(enabled: preferences.stickyScroll, mode: tabs.activePreviewMode, items: outline.items,
                         documentID: tabs.activeDocument?.id, itemsDocument: outline.itemsDocument,
@@ -125,7 +129,7 @@ struct ContentView: View {
         DispatchQueue.main.async {
             // Al cambiar de pestaña el esquema todavía es del documento anterior: sus líneas leídas
             // en el documento nuevo darían texto ajeno, así que se oculta hasta que llegue el nuevo.
-            guard preferences.stickyScroll, tabs.activePreviewMode != .preview, let document = tabs.activeDocument,
+            guard preferences.stickyScroll, !tabs.activeDocumentIsLarge, tabs.activePreviewMode != .preview, let document = tabs.activeDocument,
                   !outline.items.isEmpty, outline.itemsDocument == document.pointer else {
                 StickyHeaderView.shared.hide()
                 return
@@ -173,7 +177,7 @@ struct ContentView: View {
                 TabBarView(tabs: tabs)
                     .layoutPriority(1)
                 Divider()
-                if preferences.showBreadcrumbs, let document = tabs.activeDocument {
+                if preferences.showBreadcrumbs, !tabs.activeDocumentIsLarge, let document = tabs.activeDocument {
                     BreadcrumbBar(outline: outline, caret: breadcrumbCaret, file: document.url,
                                   fileName: document.displayName, root: fileTree.root?.url,
                                   onRevealFolder: { folder in
@@ -327,7 +331,7 @@ struct ContentView: View {
             if !isNil { columnVisibility = .all }
         }
         .onChange(of: preferences.showDocumentMap) { _ in
-            DocumentMapView.applyMargin(to: tabs.editor, visible: preferences.showDocumentMap)
+            DocumentMapView.applyMargin(to: tabs.editor, visible: preferences.showDocumentMap && !tabs.activeDocumentIsLarge)
             refreshStickyHeader()
         }
         .onChange(of: stickyHeaderKey) { _ in refreshStickyHeader() }
@@ -350,7 +354,7 @@ struct ContentView: View {
             // los squiggles de la pestaña anterior seguirían pintados sobre el documento
             // nuevo hasta la próxima revisión si no se limpian y recalculan ahora mismo.
             scheduleSpellCheck()
-            outline.refreshNow(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile)
+            outline.refreshNow(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile, isLarge: tabs.activeDocumentIsLarge)
             scheduleSmartHighlight()
             scheduleCSSColors()
             RegexTesterPanel.shared.model.documentChanged()
@@ -420,7 +424,7 @@ struct ContentView: View {
             scheduleSpellCheck()
             scheduleCSSColors()
             refreshGitGutterNow()
-            outline.refreshNow(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile)
+            outline.refreshNow(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile, isLarge: tabs.activeDocumentIsLarge)
             deferPastCurrentLayoutPass { updateRepresentedURL() }
         }
     }
@@ -495,7 +499,7 @@ struct ContentView: View {
                         tabs.documentMap.refresh()
                         scheduleRefresh()
                         scheduleSpellCheck()
-                        outline.scheduleRefresh(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile)
+                        outline.scheduleRefresh(editor: tabs.editor, profile: tabs.activeDocument?.languageProfile, isLarge: tabs.activeDocumentIsLarge)
                         CSSColorPicker.shared.editorContentChanged()
                         scheduleCSSColors()
                         scheduleGitGutter()
@@ -509,6 +513,10 @@ struct ContentView: View {
                         scheduleSpellCheck()
                         scheduleCSSColors()
                     },
+                    onPainted: { tabs.handleEditorPainted() },
+                    onGitMarginClick: { line in
+                        GitHunkRevertController.shared.handleMarginClick(line: line, editor: tabs.editor, tabs: tabs)
+                    },
                     onSavePointLeft: { tabs.setActiveDirty(true) },
                     onSavePointReached: { tabs.setActiveDirty(false) },
                     onModifyAttemptReadOnly: { pulseLock() },
@@ -516,7 +524,7 @@ struct ContentView: View {
                     onURIDropped: { handleDroppedURLs([$0]) },
                     onSelectionChanged: {
                         SnippetSession.current?.reconcile()
-                        BraceMatcher.updateBraces(editor: tabs.editor)
+                        if !tabs.activeDocumentIsLarge { BraceMatcher.updateBraces(editor: tabs.editor) }
                         scheduleSmartHighlight()
                         CSSColorPicker.shared.editorSelectionChanged()
                         if preferences.showBreadcrumbs { breadcrumbCaret.schedule(editor: tabs.editor) }
@@ -535,7 +543,7 @@ struct ContentView: View {
                     // Franja acotada al borde derecho (minimapa + scroller legacy, ≤ 24 pt):
                     // el resto del editor no queda debajo de ninguna vista, así los clics y el
                     // cursor no dependen del hitTest del contenedor.
-                    if preferences.showDocumentMap && tabs.activeIndex != nil {
+                    if showsDocumentMap {
                         DocumentMapRepresentable(map: tabs.documentMap)
                             .frame(width: DocumentMapView.width + 24)
                     }
@@ -546,7 +554,7 @@ struct ContentView: View {
                     if find.isVisible {
                         FindBarView(editor: tabs.editor, find: find, isLocked: tabs.activeDocument?.isLocked == true,
                                     onFindAll: { findAll(allDocuments: $0) })
-                            .padding(.trailing, preferences.showDocumentMap && tabs.activeIndex != nil ? DocumentMapView.width + 24 : 0)
+                            .padding(.trailing, showsDocumentMap ? DocumentMapView.width + 24 : 0)
                     }
                 }
             }
@@ -635,7 +643,7 @@ struct ContentView: View {
     /// MarkdownPreview.scheduleRefresh — sin esto, escribir rápido dispararía una revisión
     /// (NSSpellChecker + recorrido del rango visible) por cada tecla.
     private func scheduleSpellCheck() {
-        guard spellCheck.enabled, let document = tabs.activeDocument else { return }
+        guard spellCheck.enabled, let document = tabs.activeDocument, !document.isLargeFile else { return }
         pendingSpellCheck?.cancel()
         let item = DispatchWorkItem { [tabs, spellCheck] in
             SpellChecker.check(editor: tabs.editor, document: document, spellCheck: spellCheck)
@@ -651,6 +659,11 @@ struct ContentView: View {
         pendingSmartHighlight?.cancel()
         let item = DispatchWorkItem { [tabs, find] in
             guard let document = tabs.activeDocument else { return }
+            if document.isLargeFile {
+                BraceMatcher.clearTags(editor: tabs.editor)
+                SmartHighlighter.clear(editor: tabs.editor)
+                return
+            }
             BraceMatcher.updateTags(editor: tabs.editor, lexerName: document.languageProfile.lexerName)
             if find.isVisible {
                 SmartHighlighter.clear(editor: tabs.editor)
@@ -667,7 +680,7 @@ struct ContentView: View {
     private func scheduleCSSColors() {
         pendingCSSColors?.cancel()
         let item = DispatchWorkItem { [tabs] in
-            guard let document = tabs.activeDocument else { return }
+            guard let document = tabs.activeDocument, !document.isLargeFile else { return }
             updateCSSColorIndicators(editor: tabs.editor, lexerName: document.languageProfile.lexerName)
         }
         pendingCSSColors = item

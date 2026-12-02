@@ -102,6 +102,11 @@ func findPrevious(editor: ScintillaView, find: FindViewModel) {
 /// la barra; 0 si la selección no es una coincidencia. Antes nadie la actualizaba al navegar y
 /// el contador quedaba en "0/N".
 private func updateCurrentMatchIndex(editor: ScintillaView, find: FindViewModel) {
+    // Archivo grande: el contador no se muestra y recorrer el documento en cada "siguiente" es O(n).
+    guard find.autoHighlightEnabled else {
+        find.currentMatchIndex = 0
+        return
+    }
     let docLength = Int(ScintillaView.directCall(editor, message: SCI_GETLENGTH, wParam: 0, lParam: 0))
     let selStart = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONSTART, wParam: 0, lParam: 0))
     let selEnd = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONEND, wParam: 0, lParam: 0))
@@ -192,6 +197,12 @@ func replaceAll(editor: ScintillaView, find: FindViewModel) {
 /// Limpia y vuelve a pintar el indicador de highlight sobre TODAS las coincidencias actuales.
 func highlightAllMatches(editor: ScintillaView, find: FindViewModel) {
     clearHighlights(editor: editor)
+    // Archivo grande: recorrer todo el documento por cada tecla no escala; buscar/reemplazar siguen.
+    guard find.autoHighlightEnabled else {
+        find.matchCount = 0
+        find.currentMatchIndex = 0
+        return
+    }
     guard !find.findText.isEmpty else {
         find.matchCount = 0
         find.currentMatchIndex = 0

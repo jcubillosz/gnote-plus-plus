@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GNote++ release notes — what's new in each version</title>
-<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.6.0.">
+<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.7.0.">
 <link rel="canonical" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="en" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="es" href="https://jcubillosz.github.io/gnote-plus-plus/es/changelog/">
@@ -34,7 +34,7 @@
     </div>
     <div class="page-head">
       <h1>What's new</h1>
-      <p class="lede">Every GNote++ release, newest first. The current version is 1.6.0.</p>
+      <p class="lede">Every GNote++ release, newest first. The current version is 1.7.0.</p>
       <div class="actions">
         <a class="button button-primary" href="https://github.com/jcubillosz/gnote-plus-plus/releases/latest">Download for Mac</a>
       </div>
@@ -43,6 +43,16 @@
 </header>
 
 <main class="wrap changelog">
+  <article class="release" id="v1-7-0">
+    <h2><a href="#v1-7-0">1.7.0</a></h2>
+    <p class="release-date"><time datetime="2026-12-01">2026-12-01</time></p>
+    <ul>
+      <li><strong>Large files:</strong> files over 50 MB (configurable in Settings → Editor) open as plain text without the heavy features — highlighting, word wrap, minimap, spell checker, git, outline, continuous backup — so logs and dumps of hundreds of MB can be opened, scrolled, searched and saved. The status bar shows "Large file". Opening a file over 500 MB asks for confirmation.</li>
+      <li><strong>Export and import settings</strong> (File → Export Settings… / Import Settings…): preferences, snippets and macros in a JSON file, to move them to another Mac or back them up. A copy of the current settings is saved before importing. Trusted folders are never imported.</li>
+      <li><strong>Convert to another encoding</strong> (Encoding → Convert to): keeps the text and saves it in another encoding (e.g. Latin-1 → UTF-8); shows the line and column of any character that doesn't fit.</li>
+      <li><strong>Fixes:</strong> returning to a tab (or relaunching the app) with word wrap on now shows the same line instead of landing above or below it; the editor can no longer end up blank after closing every tab and opening another; clicking the git margin to restore a block responds on the right strip.</li>
+    </ul>
+  </article>
   <article class="release" id="v1-6-0">
     <h2><a href="#v1-6-0">1.6.0</a></h2>
     <p class="release-date"><time datetime="2026-12-01">2026-12-01</time></p>

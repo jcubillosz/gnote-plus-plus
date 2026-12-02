@@ -17,6 +17,19 @@ func deferPastCurrentLayoutPass(_ action: @escaping () -> Void) {
     RunLoop.main.add(timer, forMode: .common)
 }
 
+// BEGIN-PURE
+/// SwiftUI puede llamar `updateNSView` de un contenedor viejo ya desmontado (sin ventana) después
+/// del `makeNSView` del nuevo: adoptar ahí le robaría el editor al contenedor vigente.
+func shouldAdoptEditor(containerHasWindow: Bool, editorHasWindow: Bool) -> Bool {
+    containerHasWindow || !editorHasWindow
+}
+
+/// Solo el contenedor creado en el último `makeNSView` es dueño del editor (delegate, menú, adopción).
+func ownsEditor(container: AnyObject, current: AnyObject?) -> Bool {
+    current != nil && container === current
+}
+// END-PURE
+
 /// Wrapper delgado: el ScintillaView es una sola instancia compartida por toda la app
 /// (creada en NppMacPOCApp), no una por pestaña. El estado de "qué documento está activo"
 /// lo maneja TabsViewModel vía SCI_SETDOCPOINTER, no esta vista.
@@ -31,6 +44,9 @@ struct ScintillaEditorView: NSViewRepresentable {
     @ObservedObject var spellCheck: SpellCheckViewModel
     var onContentChanged: (() -> Void)?
     var onScrolled: (() -> Void)?
+    var onPainted: (() -> Void)?
+    /// Clic en el margen git (línea del documento).
+    var onGitMarginClick: ((Int) -> Void)?
     /// El documento se alejó del savepoint (primer cambio real tras abrir/guardar).
     var onSavePointLeft: (() -> Void)?
     /// El documento volvió al savepoint (undo hasta el original, o recién guardado).
@@ -61,8 +77,13 @@ struct ScintillaEditorView: NSViewRepresentable {
     /// este representable y crea otro; devolviendo la vista compartida tal cual, queda
     /// fuera de la jerarquía y no se re-inserta (mismo bug que tuvo el WKWebView de la
     /// preview). Con contenedor propio, el reparenting es explícito y ocurre siempre.
+    /// Solo el contenedor más reciente es dueño del editor: un updateNSView tardío de uno viejo
+    /// no debe tomar el delegate (su deinit lo dejaría en nil) ni readoptar el editor.
+    private static weak var currentContainer: NSView?
+
     func makeNSView(context: Context) -> NSView {
         let container = SharedEditorContainer()
+        Self.currentContainer = container
         editor.delegate = context.coordinator
         context.coordinator.installContextMenuProvider()
         adopt(into: container)
@@ -75,6 +96,8 @@ struct ScintillaEditorView: NSViewRepresentable {
         context.coordinator.spellCheck = spellCheck
         context.coordinator.onContentChanged = onContentChanged
         context.coordinator.onScrolled = onScrolled
+        context.coordinator.onPainted = onPainted
+        context.coordinator.onGitMarginClick = onGitMarginClick
         context.coordinator.onSavePointLeft = onSavePointLeft
         context.coordinator.onSavePointReached = onSavePointReached
         context.coordinator.onModifyAttemptReadOnly = onModifyAttemptReadOnly
@@ -83,11 +106,23 @@ struct ScintillaEditorView: NSViewRepresentable {
         context.coordinator.onSelectionChanged = onSelectionChanged
         context.coordinator.onCharAdded = onCharAdded
         context.coordinator.onMacroRecord = onMacroRecord
+        guard ownsEditor(container: container, current: Self.currentContainer) else { return }
         if editor.delegate !== context.coordinator {
             editor.delegate = context.coordinator
             context.coordinator.installContextMenuProvider()
         }
-        adopt(into: container)
+        if shouldAdoptEditor(containerHasWindow: container.window != nil, editorHasWindow: editor.window != nil) {
+            adopt(into: container)
+        }
+    }
+
+    static func dismantleNSView(_ container: NSView, coordinator: Coordinator) {
+        if let editor = coordinator.editor { detachEditor(editor, from: container) }
+    }
+
+    /// Solo suelta el editor si sigue en este contenedor: si ya pasó a uno nuevo, no se toca.
+    static func detachEditor(_ editor: NSView, from container: NSView) {
+        if editor.superview === container { editor.removeFromSuperview() }
     }
 
     private func adopt(into container: NSView) {
@@ -110,6 +145,11 @@ struct ScintillaEditorView: NSViewRepresentable {
         editor.removeFromSuperview()
         editor.translatesAutoresizingMaskIntoConstraints = true
         container.addSubview(editor)
+        // Síncrono además del bloque diferido: sin máscara ni frame el editor queda sin
+        // geometría hasta que llegue el layout diferido.
+        editor.autoresizingMask = [.width, .height]
+        editor.frame = container.bounds
+        container.needsLayout = true
         // Al reinsertarse pierde el foco: sin esto hay que hacer clic en el editor
         // para poder escribir después de abrir o cerrar la vista previa. Diferido con
         // deferPastCurrentLayoutPass (no DispatchQueue.main.async): ver su comentario —
@@ -135,6 +175,9 @@ struct ScintillaEditorView: NSViewRepresentable {
         var onContentChanged: (() -> Void)?
         /// Avisa que cambió el scroll vertical, para sincronizar la preview de Markdown.
         var onScrolled: (() -> Void)?
+        /// SCN_PAINTED: cada pintura (corrección de scroll pendiente); debe ser barato.
+        var onPainted: (() -> Void)?
+        var onGitMarginClick: ((Int) -> Void)?
         /// Avisa que el documento se alejó del savepoint (ver SCN_SAVEPOINTLEFT).
         var onSavePointLeft: (() -> Void)?
         /// Avisa que el documento volvió al savepoint (ver SCN_SAVEPOINTREACHED).
@@ -251,6 +294,8 @@ struct ScintillaEditorView: NSViewRepresentable {
                 if Int(notification.pointee.updated) & SC_UPDATE_SELECTION != 0 {
                     onSelectionChanged?()
                 }
+            case SCN_PAINTED:
+                onPainted?()
             case SCN_MODIFIED:
                 // SC_UPDATE_CONTENT (vía SCN_UPDATEUI) se disparaba también por el recoloreo
                 // perezoso del lexer al hacer scroll del editor (líneas nuevas visibles que
@@ -270,11 +315,14 @@ struct ScintillaEditorView: NSViewRepresentable {
             case SCN_MODIFYATTEMPTRO:
                 onModifyAttemptReadOnly?()
             case SCN_MARGINCLICK:
-                // El margen de plegado lo maneja Scintilla (SC_AUTOMATICFOLD_CLICK); acá solo
-                // el de marcadores.
+                // El margen de plegado lo maneja Scintilla (SC_AUTOMATICFOLD_CLICK); acá solo los
+                // de marcadores y el git.
                 if Int(notification.pointee.margin) == MARGIN_BOOKMARKS, let editor {
                     let line = ScintillaView.directCall(editor, message: SCI_LINEFROMPOSITION, wParam: uptr_t(notification.pointee.position), lParam: 0)
                     toggleBookmark(editor: editor, line: Int(line))
+                } else if Int(notification.pointee.margin) == MARGIN_GIT, let editor {
+                    let line = ScintillaView.directCall(editor, message: SCI_LINEFROMPOSITION, wParam: uptr_t(notification.pointee.position), lParam: 0)
+                    onGitMarginClick?(Int(line))
                 }
             case SCN_CHARADDED:
                 onCharAdded?(Int(notification.pointee.ch))

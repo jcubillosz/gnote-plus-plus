@@ -136,6 +136,10 @@ struct AppCommands: Commands {
                 .disabled(tabs.activeIndex == nil)
             Button(L("Exportar a PDF…")) { actions.export(asPDF: true) }
                 .disabled(tabs.activeIndex == nil)
+            Divider()
+            Button(L("Exportar ajustes…")) { SettingsTransferActions.exportSettings(preferences: preferences, spellCheck: tabs.spellCheck) }
+            Button(L("Importar ajustes…")) { SettingsTransferActions.importSettings(preferences: preferences, tabs: tabs) }
+            Divider()
             Button(L("Abrir en el navegador")) { tabs.openActiveInBrowser() }
                 .keyboardShortcut("b", modifiers: [.command, .option])
                 .disabled(!tabs.activeDocumentIsHTML || tabs.activeDocument?.url == nil)
@@ -392,7 +396,7 @@ struct AppCommands: Commands {
                 Menu(group.label) {
                     ForEach(group.names, id: \.self) { name in
                         Button(name) { tabs.forceLanguage(name) }
-                            .disabled(tabs.activeIndex == nil)
+                            .disabled(tabs.activeIndex == nil || tabs.activeDocumentIsLarge)
                     }
                 }
             }
@@ -402,6 +406,11 @@ struct AppCommands: Commands {
             ForEach(commonEncodings, id: \.self) { encoding in
                 Button(L("Recargar como \(encoding)")) { tabs.reload(activeDocumentWithEncoding: encoding) }
                     .disabled(tabs.activeIndex == nil || tabs.activeDocument?.isLocked == true || tabs.activeDocument?.url == nil)
+            }
+            Divider()
+            ForEach(commonEncodings, id: \.self) { encoding in
+                Button(L("Convertir a \(encoding)")) { tabs.convertActiveDocument(toEncoding: encoding) }
+                    .disabled(tabs.activeIndex == nil || tabs.activeDocument?.isLocked == true)
             }
             Divider()
             Button(L("Convertir fin de línea a Windows (CRLF)")) { tabs.convertActiveEOL(to: .crlf) }

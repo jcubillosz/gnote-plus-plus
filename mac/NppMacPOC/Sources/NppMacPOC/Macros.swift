@@ -54,6 +54,17 @@ final class MacroRecorder: ObservableObject {
         saved = file.saved
     }
 
+    static func rawFileData() -> Data? { try? Data(contentsOf: fileURL) }
+
+    /// Reemplaza macros.json con un JSON validado (importar ajustes) y recarga en memoria.
+    func replaceFromJSON(_ data: Data) -> Bool {
+        guard let file = try? JSONDecoder().decode(MacroFile.self, from: data),
+              (try? data.write(to: Self.fileURL, options: .atomic)) != nil else { return false }
+        current = file.current
+        saved = file.saved
+        return true
+    }
+
     // MARK: - Lógica pura
 
     /// Lo que depende de una posición absoluta del documento no se graba: reproducido en otro
@@ -210,7 +221,7 @@ extension TabsViewModel {
     /// Manejador de SCN_CHARADDED, compartido por el editor (ContentView) y la reproducción de
     /// macros: así un carácter reproducido produce lo mismo que al grabarlo.
     func handleCharAdded(_ character: Int) {
-        guard let document = activeDocument, !document.isLocked else { return }
+        guard let document = activeDocument, !document.isLocked, !document.isLargeFile else { return }
         let lexer = document.languageProfile.lexerName
         if lexer == "markdown" {
             MarkdownEditing.charAdded(character, editor: editor)

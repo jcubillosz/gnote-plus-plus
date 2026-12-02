@@ -15,6 +15,8 @@ final class StatusBarViewModel: ObservableObject {
     @Published var eol: String = EOLMode.lf.displayName
     /// Tooltip del indicador "EC" (propiedades y archivos .editorconfig); nil = no hay ninguno.
     @Published var editorConfigInfo: String?
+    /// El documento activo se abrió en modo archivo grande (etiqueta + tooltip).
+    @Published var isLargeFile = false
     weak var editorRef: ScintillaView?
 
     func reset() {
@@ -28,5 +30,6 @@ final class StatusBarViewModel: ObservableObject {
         encodingNote = nil
         eol = EOLMode.lf.displayName
         editorConfigInfo = nil
+        isLargeFile = false
     }
 }

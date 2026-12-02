@@ -710,3 +710,35 @@
 /* Lote 18: ventana Novedades */
 "Novedades de GNote++" = "Novedades de GNote++";
 "Novedades de GNote++…" = "Novedades de GNote++…";
+"Convertir a %@" = "Convertir a %@";
+"No se puede convertir a %@." = "No se puede convertir a %@.";
+"El carácter %@ (línea %lld, columna %lld) no existe en esa codificación. El documento quedó como estaba." = "El carácter %@ (línea %lld, columna %lld) no existe en esa codificación. El documento quedó como estaba.";
+"Convertido desde %@." = "Convertido desde %@.";
+"Ajustes" = "Ajustes";
+"Exportar…" = "Exportar…";
+"Importar…" = "Importar…";
+"Guarda o carga tus preferencias, fragmentos y macros en un archivo." = "Guarda o carga tus preferencias, fragmentos y macros en un archivo.";
+"Exportar ajustes…" = "Exportar ajustes…";
+"Importar ajustes…" = "Importar ajustes…";
+"No se pudieron exportar los ajustes." = "No se pudieron exportar los ajustes.";
+"Archivo de ajustes no compatible." = "Archivo de ajustes no compatible.";
+"La versión del formato no es 1." = "La versión del formato no es 1.";
+"No es un archivo de ajustes de GNote++." = "No es un archivo de ajustes de GNote++.";
+"¿Importar ajustes?" = "¿Importar ajustes?";
+"Se reemplazarán %lld ajustes, y los fragmentos y macros si el archivo los trae. Antes se guarda un respaldo del estado actual." = "Se reemplazarán %lld ajustes, y los fragmentos y macros si el archivo los trae. Antes se guarda un respaldo del estado actual.";
+"Importar" = "Importar";
+"No se pudo guardar el respaldo previo." = "No se pudo guardar el respaldo previo.";
+"No se importó nada." = "No se importó nada.";
+"fragmentos" = "fragmentos";
+"macros" = "macros";
+"Ajustes importados" = "Ajustes importados";
+"Aplicados: %lld. Ignorados: %lld." = "Aplicados: %lld. Ignorados: %lld.";
+"Más tarde" = "Más tarde";
+
+"Archivo grande desde: %lld MB" = "Archivo grande desde: %lld MB";
+"Archivo grande" = "Archivo grande";
+"Modo archivo grande: texto plano, sin ajuste de línea, plegado, minimapa ni vistas previas; sin respaldo automático, corrector, git ni esquema. El umbral se cambia en Ajustes → Editor." = "Modo archivo grande: texto plano, sin ajuste de línea, plegado, minimapa ni vistas previas; sin respaldo automático, corrector, git ni esquema. El umbral se cambia en Ajustes → Editor.";
+"Este archivo pesa más de 500 MB. Abrirlo puede tardar y usar mucha memoria. ¿Abrirlo de todas formas?" = "Este archivo pesa más de 500 MB. Abrirlo puede tardar y usar mucha memoria. ¿Abrirlo de todas formas?";
+"Abrir de todas formas" = "Abrir de todas formas";
+"Desactivado en archivos grandes" = "Desactivado en archivos grandes";
+"Archivo grande: sin conteo automático de coincidencias" = "Archivo grande: sin conteo automático de coincidencias";

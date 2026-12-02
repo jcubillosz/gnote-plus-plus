@@ -402,7 +402,7 @@ private struct OutlineSectionView: View {
     @State private var maxLevel: Int?
 
     var body: some View {
-        if outline.mode == .unsupported || outline.items.isEmpty {
+        if outline.mode == .unsupported || outline.mode == .disabledLarge || outline.items.isEmpty {
             Text(emptyMessage)
                 .foregroundStyle(palette.secondaryTextStyle)
                 .font(.callout)
@@ -467,6 +467,7 @@ private struct OutlineSectionView: View {
         switch outline.mode {
         case .markdown: return L("Sin títulos")
         case .code: return L("Sin funciones")
+        case .disabledLarge: return L("Desactivado en archivos grandes")
         case .unsupported: return L("Sin reglas de esquema para este lenguaje")
         }
     }

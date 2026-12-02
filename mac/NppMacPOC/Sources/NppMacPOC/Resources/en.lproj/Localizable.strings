@@ -710,3 +710,35 @@
 /* Lote 18: ventana Novedades */
 "Novedades de GNote++" = "What's New in GNote++";
 "Novedades de GNote++…" = "What's New in GNote++…";
+"Convertir a %@" = "Convert to %@";
+"No se puede convertir a %@." = "Cannot convert to %@.";
+"El carácter %@ (línea %lld, columna %lld) no existe en esa codificación. El documento quedó como estaba." = "The character %@ (line %lld, column %lld) does not exist in that encoding. The document was left unchanged.";
+"Convertido desde %@." = "Converted from %@.";
+"Ajustes" = "Settings";
+"Exportar…" = "Export…";
+"Importar…" = "Import…";
+"Guarda o carga tus preferencias, fragmentos y macros en un archivo." = "Save or load your preferences, snippets and macros to a file.";
+"Exportar ajustes…" = "Export Settings…";
+"Importar ajustes…" = "Import Settings…";
+"No se pudieron exportar los ajustes." = "Could not export the settings.";
+"Archivo de ajustes no compatible." = "Unsupported settings file.";
+"La versión del formato no es 1." = "The format version is not 1.";
+"No es un archivo de ajustes de GNote++." = "This is not a GNote++ settings file.";
+"¿Importar ajustes?" = "Import settings?";
+"Se reemplazarán %lld ajustes, y los fragmentos y macros si el archivo los trae. Antes se guarda un respaldo del estado actual." = "%lld settings will be replaced, plus snippets and macros if the file has them. A backup of the current state is saved first.";
+"Importar" = "Import";
+"No se pudo guardar el respaldo previo." = "Could not save the backup beforehand.";
+"No se importó nada." = "Nothing was imported.";
+"fragmentos" = "snippets";
+"macros" = "macros";
+"Ajustes importados" = "Settings imported";
+"Aplicados: %lld. Ignorados: %lld." = "Applied: %lld. Ignored: %lld.";
+"Más tarde" = "Later";
+
+"Archivo grande desde: %lld MB" = "Large file from: %lld MB";
+"Archivo grande" = "Large file";
+"Modo archivo grande: texto plano, sin ajuste de línea, plegado, minimapa ni vistas previas; sin respaldo automático, corrector, git ni esquema. El umbral se cambia en Ajustes → Editor." = "Large file mode: plain text, no word wrap, folding, minimap or previews; no automatic backup, spell check, git or outline. The threshold is changed in Settings → Editor.";
+"Este archivo pesa más de 500 MB. Abrirlo puede tardar y usar mucha memoria. ¿Abrirlo de todas formas?" = "This file is larger than 500 MB. Opening it may be slow and use a lot of memory. Open it anyway?";
+"Abrir de todas formas" = "Open anyway";
+"Desactivado en archivos grandes" = "Disabled for large files";
+"Archivo grande: sin conteo automático de coincidencias" = "Large file: no automatic match count";

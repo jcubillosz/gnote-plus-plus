@@ -2,62 +2,59 @@ import AppKit
 import Scintilla
 import SwiftUI
 
+// BEGIN-PURE
+/// La línea tiene algún marker git (máscara de SCI_MARKERGET).
+func lineHasGitMarker(markerMask: Int) -> Bool {
+    markerMask & ((1 << MARKER_GIT_ADDED) | (1 << MARKER_GIT_MODIFIED) | (1 << MARKER_GIT_DELETED)) != 0
+}
+// END-PURE
+
 /// Clic en el margen git (4) → popover con el texto de HEAD del bloque y "Restaurar bloque".
 final class GitHunkRevertController {
     static let shared = GitHunkRevertController()
 
-    private var monitor: Any?
     private var popover: NSPopover?
     private static let maxPreviewLines = 20
 
-    /// Monitor local y no SCN_MARGINCLICK: ese aviso lo maneja ScintillaEditorView, que no se toca.
-    /// Solo consume el clic si cae en la franja del margen 4 de la ventana principal y la línea
-    /// tiene un marker git; si no, el evento sigue intacto.
-    func installMonitor(editor: ScintillaView, tabs: TabsViewModel) {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self, weak tabs, weak editor] event in
-            guard let self, let tabs, let editor,
-                  let window = editor.window, event.window === window, window.isKeyWindow,
-                  let document = tabs.activeDocument,
-                  let line = Self.gitMarkerLine(at: event, editor: editor),
-                  let hunks = tabs.gitGutter.lastHunks(for: document.id),
-                  let base = tabs.gitGutter.baseLines(for: document.id),
-                  let hunk = hunk(containing: line, in: hunks)
-            else { return event }
-            self.showPopover(hunk: hunk, base: base, document: document, tabs: tabs, editor: editor, event: event)
-            return nil
-        }
+    /// Entrada desde SCN_MARGINCLICK (margen 4). Solo abre el popover si la línea tiene un marker
+    /// git y un hunk vigente; si no, el clic no hace nada.
+    func handleMarginClick(line: Int, editor: ScintillaView, tabs: TabsViewModel) {
+        guard let document = tabs.activeDocument,
+              lineHasGitMarker(markerMask: Self.call(editor, SCI_MARKERGET, line)),
+              let hunks = tabs.gitGutter.lastHunks(for: document.id),
+              let base = tabs.gitGutter.baseLines(for: document.id),
+              let hunk = hunk(containing: line, in: hunks)
+        else { return }
+        showPopover(hunk: hunk, base: base, document: document, tabs: tabs, editor: editor,
+                    anchor: Self.marginRect(line: line, editor: editor))
     }
 
     private static func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
         Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
     }
 
-    /// Coordenadas de Scintilla: las del SCIContentView menos el origen del scroll más el ancho
-    /// de los márgenes (mismo cálculo que el menú del corrector y `dropPosition`).
-    private static func gitMarkerLine(at event: NSEvent, editor: ScintillaView) -> Int? {
-        guard let content = editor.content(),
-              editor.bounds.contains(editor.convert(event.locationInWindow, from: nil)) else { return nil }
-        let point = content.convert(event.locationInWindow, from: nil)
-        let origin = content.enclosingScrollView?.contentView.bounds.origin ?? .zero
-        let marginLeft = call(editor, SCI_GETMARGINLEFT)
-        var margins = 0
-        for margin in 0..<call(editor, SCI_GETMARGINS) { margins += call(editor, SCI_GETMARGINWIDTHN, margin) }
-        let x = Int(point.x - origin.x) + margins + marginLeft
+    /// Rect de la línea dentro del margen git, en coordenadas del ScintillaView. Coordenadas de
+    /// Scintilla = las del SCIContentView menos el origen del scroll más el ancho de los márgenes.
+    private static func marginRect(line: Int, editor: ScintillaView) -> NSRect {
+        let position = call(editor, SCI_POSITIONFROMLINE, line)
+        let y = call(editor, SCI_POINTYFROMPOSITION, 0, position)
+        let height = max(1, call(editor, SCI_TEXTHEIGHT, line))
         var gitStart = 0
         for margin in 0..<MARGIN_GIT { gitStart += call(editor, SCI_GETMARGINWIDTHN, margin) }
-        let gitWidth = call(editor, SCI_GETMARGINWIDTHN, MARGIN_GIT)
-        guard gitWidth > 0, x >= gitStart, x < gitStart + gitWidth else { return nil }
-        let y = max(0, Int(point.y - origin.y))
-        let position = call(editor, SCI_POSITIONFROMPOINT, margins + marginLeft, y)
-        guard position >= 0 else { return nil }
-        let line = call(editor, SCI_LINEFROMPOSITION, position)
-        let mask = (1 << MARKER_GIT_ADDED) | (1 << MARKER_GIT_MODIFIED) | (1 << MARKER_GIT_DELETED)
-        return call(editor, SCI_MARKERGET, line) & mask != 0 ? line : nil
+        let gitWidth = max(1, call(editor, SCI_GETMARGINWIDTHN, MARGIN_GIT))
+        var margins = 0
+        for margin in 0..<call(editor, SCI_GETMARGINS) { margins += call(editor, SCI_GETMARGINWIDTHN, margin) }
+        guard let content = editor.content() else { return NSRect(x: 0, y: CGFloat(y), width: CGFloat(gitWidth), height: CGFloat(height)) }
+        let origin = content.enclosingScrollView?.contentView.bounds.origin ?? .zero
+        let inContent = NSPoint(x: CGFloat(gitStart - margins) + origin.x, y: CGFloat(y) + origin.y)
+        let topLeft = editor.convert(inContent, from: content)
+        let bottomRight = editor.convert(NSPoint(x: inContent.x + CGFloat(gitWidth), y: inContent.y + CGFloat(height)), from: content)
+        return NSRect(x: min(topLeft.x, bottomRight.x), y: min(topLeft.y, bottomRight.y),
+                      width: max(1, (bottomRight.x - topLeft.x).magnitude), height: max(1, (bottomRight.y - topLeft.y).magnitude))
     }
 
     private func showPopover(hunk: DiffHunk, base: [Substring], document: Document, tabs: TabsViewModel,
-                             editor: ScintillaView, event: NSEvent) {
+                             editor: ScintillaView, anchor: NSRect) {
         popover?.close()
         let original = hunk.oldRange.clamped(to: 0..<base.count).map { String(base[$0]) }
         var preview = original.prefix(Self.maxPreviewLines).joined(separator: "\n")
@@ -80,8 +77,7 @@ final class GitHunkRevertController {
             })
         popover.contentViewController = NSHostingController(rootView: view)
         self.popover = popover
-        let point = editor.convert(event.locationInWindow, from: nil)
-        popover.show(relativeTo: NSRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4), of: editor, preferredEdge: .maxX)
+        popover.show(relativeTo: anchor, of: editor, preferredEdge: .maxX)
     }
 
     /// Una sola acción de deshacer. Si el documento cambió desde el popover (otra pestaña o el

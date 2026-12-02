@@ -41,6 +41,12 @@ struct StatusBarView: View {
                 .padding(.horizontal, 8)
                 .help(L("Fin de línea del archivo"))
 
+            if statusBar.isLargeFile {
+                Divider()
+                Text(L("Archivo grande"))
+                    .padding(.horizontal, 8)
+                    .help(L("Modo archivo grande: texto plano, sin ajuste de línea, plegado, minimapa ni vistas previas; sin respaldo automático, corrector, git ni esquema. El umbral se cambia en Ajustes → Editor."))
+            }
             Divider()
             Text(statusBar.encoding)
                 .padding(.horizontal, 8)

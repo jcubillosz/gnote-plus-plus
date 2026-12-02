@@ -51,7 +51,7 @@ final class GitGutter {
 
     /// Mira el tamaño en Scintilla antes de copiar el texto: con un archivo enorme ni se lee.
     func refreshNow(document: Document?, editor: ScintillaView) {
-        guard let document, preferences.showGitGutter, document.url != nil,
+        guard let document, preferences.showGitGutter, document.url != nil, !document.isLargeFile,
               call(editor, SCI_GETLENGTH) <= Self.maxBytes,
               call(editor, SCI_GETLINECOUNT) <= Self.maxLines else {
             generation += 1

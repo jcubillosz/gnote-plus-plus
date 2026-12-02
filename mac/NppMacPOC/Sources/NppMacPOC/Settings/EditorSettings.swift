@@ -17,6 +17,12 @@ struct EditorSettings: View {
                 ), in: 1...8) {
                     Text(L("Ancho de tab: \(preferences.tabWidth)"))
                 }
+                Stepper(value: Binding(
+                    get: { preferences.largeFileThresholdMB },
+                    set: { preferences.largeFileThresholdMB = clampedLargeFileThreshold($0) }
+                ), in: 10...1000, step: 10) {
+                    Text(L("Archivo grande desde: \(preferences.largeFileThresholdMB) MB"))
+                }
                 Toggle(L("Indentación automática"), isOn: $preferences.autoIndent)
             }
             Section(L("Escritura")) {

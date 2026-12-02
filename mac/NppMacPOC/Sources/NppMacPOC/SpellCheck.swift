@@ -32,6 +32,12 @@ final class SpellCheckViewModel: ObservableObject {
         self.enabled = defaults.object(forKey: DefaultsKey.enabled) as? Bool ?? false
         self.language = defaults.string(forKey: DefaultsKey.language) ?? "auto"
     }
+
+    func reloadFromDefaults() {
+        let defaults = UserDefaults.standard
+        enabled = defaults.object(forKey: DefaultsKey.enabled) as? Bool ?? false
+        language = defaults.string(forKey: DefaultsKey.language) ?? "auto"
+    }
 }
 
 /// Motor de revisión ortográfica: recorre un rango visible del documento activo con

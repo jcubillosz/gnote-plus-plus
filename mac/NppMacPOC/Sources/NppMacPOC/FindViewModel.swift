@@ -3,6 +3,8 @@ import Foundation
 /// Estado publicado para la barra flotente de Find/Replace. FindEngine.swift lee y escribe
 /// estos valores; FindBarView los refleja en la UI. Mismo patrón que StatusBarViewModel.
 final class FindViewModel: ObservableObject {
+    /// false en archivo grande (lo fija la pestaña activa). Publicado: la barra oculta el contador.
+    @Published var autoHighlightEnabled = true
     @Published var isVisible: Bool = false
     @Published var showReplace: Bool = false
     @Published var findText: String = "" {

@@ -23,6 +23,15 @@ struct GeneralSettings: View {
                     }
                 }
             }
+            Section(L("Ajustes")) {
+                HStack {
+                    Button(L("Exportar…")) { SettingsTransferActions.exportSettings(preferences: preferences, spellCheck: tabs.spellCheck) }
+                    Button(L("Importar…")) { SettingsTransferActions.importSettings(preferences: preferences, tabs: tabs) }
+                }
+                Text(L("Guarda o carga tus preferencias, fragmentos y macros en un archivo."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section(L("Sesión")) {
                 Toggle(L("Respaldar cambios sin guardar (salir sin preguntar)"), isOn: Binding(
                     get: { preferences.backupEnabled },

@@ -32,6 +32,8 @@ enum TabKeyRouter {
                 if mods == .shift { return event }
             }
             // Grabando o reproduciendo una macro, Tab llega a Scintilla y se graba como tabulación.
+            // Archivo grande: sin snippets ni Emmet, Tab llega a Scintilla.
+            if tabs.activeDocumentIsLarge { return event }
             if tabs.preferences.snippetsEnabled, !tabs.macros.isRecording, !tabs.macros.isPlaying,
                tabs.expandSnippetAtCaret() {
                 return nil

@@ -41,13 +41,14 @@ struct DecodedFile {
 //    pero no preserva el endianness, así que un archivo UTF-16BE se guarda como
 //    UTF-16LE. El contenido sobrevive; los bytes no.
 // Resolverlo requiere guardar el BOM aparte del texto, y es su propio paso.
-func decodeWithDetectedEncoding(_ data: Data) -> DecodedFile {
+func decodeWithDetectedEncoding(_ data: Data, sampleLimit: Int? = nil) -> DecodedFile {
     let handle = uchardet_new()
     defer { uchardet_delete(handle) }
 
     data.withUnsafeBytes { (rawBuffer: UnsafeRawBufferPointer) in
         guard let base = rawBuffer.bindMemory(to: CChar.self).baseAddress else { return }
-        _ = uchardet_handle_data(handle, base, data.count)
+        // Con límite solo se detecta sobre el prefijo; la decodificación de abajo sigue siendo completa.
+        _ = uchardet_handle_data(handle, base, min(data.count, sampleLimit ?? data.count))
     }
     uchardet_data_end(handle)
 

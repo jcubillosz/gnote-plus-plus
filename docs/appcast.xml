@@ -6,6 +6,49 @@
     <description>GNote++ updates</description>
     <language>en</language>
     <item>
+      <title>GNote++ 1.7.0</title>
+      <pubDate>Wed, 02 Dec 2026 01:44:59 GMT</pubDate>
+      <sparkle:version>1.7.0</sparkle:version>
+      <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://jcubillosz.github.io/gnote-plus-plus/changelog/</sparkle:fullReleaseNotesLink>
+      <description sparkle:format="markdown"><![CDATA[- **Large files:** files over 50 MB (configurable in Settings → Editor) open as
+  plain text without the heavy features — highlighting, word wrap, minimap,
+  spell checker, git, outline, continuous backup — so logs and dumps of hundreds
+  of MB can be opened, scrolled, searched and saved. The status bar shows
+  "Large file". Opening a file over 500 MB asks for confirmation.
+- **Export and import settings** (File → Export Settings… / Import Settings…):
+  preferences, snippets and macros in a JSON file, to move them to another Mac or
+  back them up. A copy of the current settings is saved before importing.
+  Trusted folders are never imported.
+- **Convert to another encoding** (Encoding → Convert to): keeps the text and
+  saves it in another encoding (e.g. Latin-1 → UTF-8); shows the line and column
+  of any character that doesn't fit.
+- **Fixes:** returning to a tab (or relaunching the app) with word wrap on now
+  shows the same line instead of landing above or below it; the editor can no
+  longer end up blank after closing every tab and opening another; clicking the
+  git margin to restore a block responds on the right strip.]]></description>
+      <description xml:lang="es" sparkle:format="markdown"><![CDATA[- **Archivos grandes:** los archivos de más de 50 MB (configurable en Ajustes →
+  Editor) se abren como texto plano y sin las funciones pesadas — coloreado,
+  ajuste de línea, minimapa, corrector, git, esquema, respaldo continuo — para
+  que logs y volcados de cientos de MB se puedan abrir, recorrer, buscar y
+  guardar. La barra de estado muestra "Archivo grande". Sobre 500 MB se pide
+  confirmación antes de abrir.
+- **Exportar e importar ajustes** (Archivo → Exportar ajustes… / Importar
+  ajustes…): preferencias, fragmentos y macros en un archivo JSON, para llevarlos
+  a otra Mac o respaldarlos. Antes de importar se guarda una copia de los
+  ajustes actuales. Las carpetas de confianza nunca se importan.
+- **Convertir a otra codificación** (Codificación → Convertir a): mantiene el
+  texto y lo guarda en otra codificación (por ejemplo Latin-1 → UTF-8); avisa
+  con línea y columna si algún carácter no cabe.
+- **Correcciones:** al volver a una pestaña (o al relanzar la app) con ajuste de
+  línea, la vista vuelve a la misma línea en vez de caer más arriba o más abajo;
+  el editor ya no puede quedar sin dibujarse al cerrar todas las pestañas y abrir
+  otra; el clic en el margen git para restaurar un bloque responde en la franja
+  correcta.]]></description>
+      <enclosure url="https://github.com/jcubillosz/gnote-plus-plus/releases/download/v1.7.0/GNote%2B%2B.dmg" length="9462462" type="application/octet-stream" sparkle:edSignature="h/nHcVVHSy4QKVRnARtk1JCYhejMk1ojOdXNH7/MNtxUc9zymPXo+qOl5i0FN+75MlZc3I3DKBgfHtHk23NbAQ=="/>
+    </item>
+    <item>
       <title>GNote++ 1.6.0</title>
       <pubDate>Tue, 01 Dec 2026 03:17:49 GMT</pubDate>
       <sparkle:version>1.6.0</sparkle:version>

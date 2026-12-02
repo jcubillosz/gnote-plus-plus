@@ -29,6 +29,8 @@ final class OutlineViewModel: ObservableObject {
         case code
         /// Sin regla de esquema para el lenguaje (la pestaña muestra un aviso).
         case unsupported
+        /// Archivo grande: no se calcula el esquema.
+        case disabledLarge
     }
     @Published private(set) var mode: Mode = .unsupported
     /// Pestaña visible del sidebar, persistida entre lanzamientos.
@@ -54,10 +56,10 @@ final class OutlineViewModel: ObservableObject {
 
     /// Debounce de 300ms, mismo patrón que MarkdownPreviewViewModel.scheduleRefresh: sin
     /// cancelar el pendiente, cada tecla re-parsearía el documento entero.
-    func scheduleRefresh(editor: ScintillaView, profile: LanguageProfile?) {
+    func scheduleRefresh(editor: ScintillaView, profile: LanguageProfile?, isLarge: Bool = false) {
         pendingRefresh?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            self?.refreshNow(editor: editor, profile: profile)
+            self?.refreshNow(editor: editor, profile: profile, isLarge: isLarge)
         }
         pendingRefresh = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: item)
@@ -65,11 +67,15 @@ final class OutlineViewModel: ObservableObject {
 
     /// Markdown: títulos (parseo síncrono, barato). Código: reglas de Notepad++ con el motor
     /// Boost, en segundo plano (un archivo grande con reglas complejas puede tardar).
-    func refreshNow(editor: ScintillaView, profile: LanguageProfile?) {
+    func refreshNow(editor: ScintillaView, profile: LanguageProfile?, isLarge: Bool = false) {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         generation += 1
         let document = sptr_t(ScintillaView.directCall(editor, message: SCI_GETDOCPOINTER, wParam: 0, lParam: 0))
+        if isLarge {
+            setResult(.disabledLarge, [], document)
+            return
+        }
         guard let profile else {
             setResult(.unsupported, [], document)
             return

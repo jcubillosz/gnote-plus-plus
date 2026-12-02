@@ -403,6 +403,8 @@ extension TabsViewModel {
         activeDocument?.languageProfile.lexerName == "hypertext"
     }
 
+    var activeDocumentIsLarge: Bool { activeDocument?.isLargeFile == true }
+
     /// Documentos con vista previa (Markdown o HTML): comparten atajos y botón, no el modo.
     var activeDocumentHasPreview: Bool {
         activeDocumentIsMarkdown || activeDocumentIsHTML || activeDocumentIsTable
@@ -410,7 +412,7 @@ extension TabsViewModel {
 
     /// CSV/TSV por extensión o forzado con ⌃⌘T. Tiene prioridad sobre Markdown/HTML.
     var activeDocumentIsTable: Bool {
-        guard let document = activeDocument else { return false }
+        guard let document = activeDocument, !document.isLargeFile else { return false }
         if document.forcedTable { return true }
         let ext = document.url?.pathExtension.lowercased() ?? ""
         return ext == "csv" || ext == "tsv" || ext == "tab"
@@ -438,13 +440,13 @@ extension TabsViewModel {
     /// modo global persistido. Sin vista previa: siempre `.editor`.
     var activePreviewMode: MarkdownPreviewViewModel.PreviewMode {
         get {
-            guard let document = activeDocument else { return .editor }
+            guard let document = activeDocument, !document.isLargeFile else { return .editor }
             if activeDocumentIsTable { return document.tablePreviewMode }
             if activeDocumentIsHTML { return document.htmlPreviewMode }
             return activeDocumentIsMarkdown ? preview.mode : .editor
         }
         set {
-            guard let document = activeDocument else { return }
+            guard let document = activeDocument, !document.isLargeFile else { return }
             if activeDocumentIsTable {
                 guard document.tablePreviewMode != newValue else { return }
                 objectWillChange.send()

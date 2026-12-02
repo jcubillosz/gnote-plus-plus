@@ -407,7 +407,7 @@ private func transformWhitespace(editor: ScintillaView, _ transform: (String) ->
         target = min(call(SCI_POSITIONAFTER, uptr_t(call(SCI_POSITIONBEFORE, uptr_t(target)))), lineEnd)
     }
     _ = call(SCI_GOTOPOS, uptr_t(target))
-    // Mismo valor de pantalla leído con SCI_GETFIRSTVISIBLELINE, como restoreViewState.
+    // Valor de pantalla (SCI_GETFIRSTVISIBLELINE) leído antes de la operación; no es línea de documento.
     _ = call(SCI_SETFIRSTVISIBLELINE, uptr_t(firstVisible))
 }
 

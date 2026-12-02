@@ -16,6 +16,16 @@ final class DocumentMapView: NSView {
     private let overlay = DocumentMapOverlay()
     private weak var editor: ScintillaView?
     private var attachedDocument: sptr_t = 0
+    /// Documento activo grande: la minimapa no se engancha (retendría el documento al cerrarlo).
+    var suspended = false {
+        didSet { if suspended { detach() } }
+    }
+
+    private func detach() {
+        guard attachedDocument != 0 else { return }
+        _ = call(map, SCI_SETDOCPOINTER, 0, 0)
+        attachedDocument = 0
+    }
     /// Primera línea visible de la minimapa y alto de línea, de la última actualización:
     /// los usa el overlay para traducir un clic a una línea.
     private var mapFirstLine = 0
@@ -132,6 +142,7 @@ final class DocumentMapView: NSView {
     /// Barata: se llama en cada scroll, edición y redimensionado del editor.
     func refresh() {
         guard let editor, window != nil else { return }
+        if suspended { detach(); return }
         positionInContainer()
         let document = call(editor, SCI_GETDOCPOINTER)
         if document != attachedDocument {

@@ -46,7 +46,7 @@ extension TabsViewModel {
     // MARK: - Forzar lenguaje manualmente (solo sesión, no persiste)
 
     func forceLanguage(_ langName: String) {
-        guard let document = activeDocument else { return }
+        guard let document = activeDocument, !document.isLargeFile else { return }
         let profile = languageProfile(byLanguageName: langName, theme: currentTheme)
         document.forcedLanguageName = langName
         document.languageProfile = profile

@@ -49,7 +49,6 @@ struct TabBarView: View {
                         }
                     }
                     .background { WidthReader { contentWidth = $0 } }
-                    .background { TabStripProbe() }
                 }
                 .background { WidthReader { viewportWidth = $0 } }
                 if isOverflowing {
@@ -196,92 +195,6 @@ private struct WidthReader: View {
             Color.clear
                 .onAppear { onChange(proxy.size.width) }
                 .onChange(of: proxy.size.width) { onChange($0) }
-        }
-    }
-}
-
-/// Diagnóstico temporal del bug intermitente de la barra de pestañas (ver
-/// docs/superpowers/specs/2026-11-27-bugs-abiertos-analisis.md). Va DENTRO del ScrollView: el
-/// frame SwiftUI de la barra mide siempre 32 pt aunque el NSScrollView de AppKit que la dibuja
-/// se extienda bajo la toolbar o desplace su contenido, que es justo lo que el diagnóstico
-/// anterior (GeometryReader sobre la barra) no podía ver. Escribe a stderr solo cuando cambia el
-/// estado anómalo (correr el binario directo para verlo). Quitar cuando se cierre el bug.
-private struct TabStripProbe: NSViewRepresentable {
-    func makeNSView(context: Context) -> ProbeView { ProbeView() }
-    func updateNSView(_ view: ProbeView, context: Context) { view.check() }
-
-    final class ProbeView: NSView {
-        private var observers: [NSObjectProtocol] = []
-        private var lastReport: String?
-        private var pending: DispatchWorkItem?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
-            check()
-        }
-
-        override func setFrameOrigin(_ newOrigin: NSPoint) {
-            super.setFrameOrigin(newOrigin)
-            check()
-        }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            observers.forEach(NotificationCenter.default.removeObserver)
-            observers = []
-            guard let window else { return }
-            let center = NotificationCenter.default
-            let names: [Notification.Name] = [NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification,
-                                              NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification]
-            for name in names {
-                observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in self?.check() })
-            }
-            if let scroll = enclosingScrollView {
-                scroll.postsFrameChangedNotifications = true
-                scroll.contentView.postsBoundsChangedNotifications = true
-                observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: scroll, queue: .main) { [weak self] _ in self?.check() })
-                observers.append(center.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.check() })
-            }
-            check()
-        }
-
-        deinit {
-            pending?.cancel()
-            observers.forEach(NotificationCenter.default.removeObserver)
-        }
-
-        /// Un cambio de toolbar o de ventana deja estados intermedios durante un pase de layout;
-        /// solo interesa lo que sigue mal medio segundo después.
-        func check() {
-            pending?.cancel()
-            let item = DispatchWorkItem { [weak self] in self?.evaluate() }
-            pending = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: item)
-        }
-
-        private func evaluate() {
-            // Sin pestañas el HStack mide 0 × 0: nada que medir.
-            guard let window, let scroll = enclosingScrollView, bounds.width > 0 else { return }
-            // Coordenadas de ventana (origen abajo): maxY es el borde superior.
-            let tabs = convert(bounds, to: nil)
-            let strip = scroll.convert(scroll.bounds, to: nil)
-            let visible = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-            let toolbarBottom = window.contentLayoutRect.maxY
-            var problems: [String] = []
-            if abs(tabs.height - TabBarView.height) > 0.5 { problems.append("alto≠\(Int(TabBarView.height))") }
-            if tabs.maxY > toolbarBottom + 0.5 { problems.append("pestañas bajo la toolbar") }
-            if strip.maxY > toolbarBottom + 0.5 { problems.append("NSScrollView bajo la toolbar") }
-            if abs(scroll.contentInsets.top) > 0.5 { problems.append("contentInsets.top=\(scroll.contentInsets.top)") }
-            if tabs.minY < visible.minY - 0.5 || tabs.maxY > visible.maxY + 0.5 { problems.append("pestañas fuera del área visible") }
-            let report = problems.isEmpty ? nil : "[DEBUG-TABBAR] \(problems.joined(separator: ", ")) tabs=\(tabs) strip=\(strip) "
-                + "visible=\(visible) clipOrigin=\(scroll.contentView.bounds.origin) toolbarBottom=\(toolbarBottom) "
-                + "fullScreen=\(window.styleMask.contains(.fullScreen)) toolbarVisible=\(window.toolbar?.isVisible ?? false) "
-                + "window=\(window.frame)\n"
-            guard report != lastReport else { return }
-            lastReport = report
-            FileHandle.standardError.write(Data((report ?? "[DEBUG-TABBAR] normal otra vez\n").utf8))
         }
     }
 }

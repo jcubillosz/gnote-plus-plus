@@ -74,7 +74,7 @@ final class GitBlame {
 
     private func show(document: Document?, editor: ScintillaView) {
         clear(editor: editor)
-        guard preferences.showInlineBlame, let document, let url = document.url,
+        guard preferences.showInlineBlame, let document, !document.isLargeFile, let url = document.url,
               call(editor, SCI_GETDOCPOINTER) == document.pointer,
               call(editor, SCI_GETSELECTIONS) == 1,
               call(editor, SCI_GETLENGTH) <= GitGutter.maxBytes else { return }

@@ -57,4 +57,46 @@ final class ViewStateScrollTests: XCTestCase {
         applyRestoredScroll(state, to: editor)
         XCTAssertEqual(call(editor, SCI_GETXOFFSET), 0)
     }
+
+    func testViewStateViejoSinLineaDeDocumentoDecodifica() throws {
+        let old = #"{"selection":"","firstVisibleLine":12,"xOffset":0}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(ViewState.self, from: old)
+        XCTAssertNil(decoded.firstVisibleDocLine)
+        let state = ViewState(selection: "", firstVisibleLine: 12, xOffset: 0, firstVisibleDocLine: 30)
+        let back = try JSONDecoder().decode(ViewState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(back.firstVisibleDocLine, 30)
+    }
+
+    func testScrollFixStep() {
+        XCTAssertEqual(scrollFixStep(savedDocLine: 30, currentTopDocLine: 30, attempt: 1), .done)
+        XCTAssertEqual(scrollFixStep(savedDocLine: 30, currentTopDocLine: 25, attempt: 1), .correct(toDocLine: 30))
+        XCTAssertEqual(scrollFixStep(savedDocLine: 30, currentTopDocLine: 25, attempt: 9), .giveUp)
+    }
+
+    func testSinAjusteNiPlegadoViewStateViejoRestauraLineaVisible() {
+        let editor = ScintillaView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        loadText(editor, (0..<200).map { "linea \($0)" }.joined(separator: "\n"))
+        applyRestoredScroll(ViewState(selection: "", firstVisibleLine: 40, xOffset: 0), to: editor)
+        XCTAssertEqual(call(editor, SCI_GETFIRSTVISIBLELINE), 40)
+    }
+
+    func testPlegadoRestauraPorLineaDelDocumento() {
+        let editor = ScintillaView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        loadText(editor, (0..<200).map { "linea \($0)" }.joined(separator: "\n"))
+        _ = call(editor, SCI_HIDELINES, 10, 39) // líneas 10...39 ocultas
+        applyRestoredScroll(ViewState(selection: "", firstVisibleLine: 5, xOffset: 0, firstVisibleDocLine: 60), to: editor)
+        XCTAssertEqual(call(editor, SCI_GETFIRSTVISIBLELINE), call(editor, SCI_VISIBLEFROMDOCLINE, 60))
+        XCTAssertEqual(firstVisibleDocumentLine(editor), 60)
+    }
+
+    /// Offscreen el ajuste no se calcula (VISIBLEFROMDOCLINE == línea), así que esto solo prueba que
+    /// se usa firstVisibleDocLine; el caso con ajuste real (corrección por pintura) es QA manual.
+    func testUsaFirstVisibleDocLineConAjusteActivo() {
+        let editor = ScintillaView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        loadText(editor, (0..<200).map { _ in String(repeating: "palabra ", count: 40) }.joined(separator: "\n"))
+        _ = call(editor, SCI_SETWRAPMODE, SC_WRAP_WORD)
+        _ = call(editor, SCI_WRAPCOUNT, 0, 0) // fuerza el cálculo del ajuste
+        applyRestoredScroll(ViewState(selection: "", firstVisibleLine: 3, xOffset: 0, firstVisibleDocLine: 50), to: editor)
+        XCTAssertEqual(firstVisibleDocumentLine(editor), 50)
+    }
 }

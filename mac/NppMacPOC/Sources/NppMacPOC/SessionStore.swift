@@ -25,6 +25,9 @@ enum SessionStore {
             var eol: Int?
             var forcedLanguageName: String?
             var diskStamp: FileStamp?
+            /// "Convertir a" sin guardar: `encodingName` es la de destino, no la del disco.
+            /// Opcional para que las sesiones anteriores sigan decodificando.
+            var pendingEncodingConversion: Bool?
         }
         var tabs: [Tab]
         var activeIndex: Int?
@@ -65,7 +68,8 @@ enum SessionStore {
                 encodingName: document.encodingName,
                 eol: document.eol.rawValue,
                 forcedLanguageName: document.forcedLanguageName,
-                diskStamp: document.diskStamp
+                diskStamp: document.diskStamp,
+                pendingEncodingConversion: document.pendingEncodingConversion ? true : nil
             ))
         }
 
@@ -171,12 +175,15 @@ enum SessionStore {
             url = resolved
         }
         let savedEncoding = tab.encodingName.flatMap(stringEncoding(named:))
+        let conversionTarget = pendingConversionTarget(savedEncodingName: tab.encodingName,
+                                                       pending: tab.pendingEncodingConversion)
         var baseText = ""
         var encoding = savedEncoding ?? .utf8
         var encodingName = tab.encodingName ?? "UTF-8"
         var detectedEOL: EOLMode?
         if let url, let data = try? Data(contentsOf: url) {
-            if let savedEncoding, let decoded = String(data: data, encoding: savedEncoding) {
+            // Con conversión pendiente el disco sigue en la codificación original: se detecta.
+            if conversionTarget == nil, let savedEncoding, let decoded = String(data: data, encoding: savedEncoding) {
                 baseText = decoded
             } else {
                 let file = decodeWithDetectedEncoding(data)
@@ -185,6 +192,12 @@ enum SessionStore {
                 encodingName = file.encodingName
                 detectedEOL = file.eol
             }
+        }
+        // Sin archivo en disco (sin título o borrado) la codificación queda en la de destino: sin nota.
+        let sourceEncodingName = conversionTarget != nil && encoding != conversionTarget ? encodingName : nil
+        if let conversionTarget, let name = tab.encodingName {
+            encoding = conversionTarget
+            encodingName = name
         }
         let eol = tab.eol.flatMap(EOLMode.init(rawValue:)) ?? detectedEOL ?? .lf
         let profile = tab.forcedLanguageName.map { languageProfile(byLanguageName: $0, theme: tabs.currentTheme) }
@@ -204,6 +217,14 @@ enum SessionStore {
         ) else { return nil }
         document.forcedLanguageName = tab.forcedLanguageName
         document.backupFileName = backupFile
+        if conversionTarget != nil {
+            // El texto respaldado puede ser idéntico al del disco: sin la marca quedaría "guardada".
+            document.pendingEncodingConversion = true
+            document.encodingNote = sourceEncodingName.map { L("Convertido desde \($0).") }
+            document.isDirty = true
+            tabs.publishFileInfo(of: document)
+            tabs.objectWillChange.send()
+        }
 
         if let url {
             if let current = FileStamp.of(url) {

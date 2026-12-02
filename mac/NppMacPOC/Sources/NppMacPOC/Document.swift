@@ -21,6 +21,11 @@ final class Document: Identifiable {
     var encodingNote: String?
     var eol: EOLMode
     var isDirty: Bool = false
+    /// Superó el umbral de tamaño al abrir/recargar: texto plano, sin ajuste, plegado, minimapa ni vistas previas.
+    var isLargeFile = false
+    /// Codificación cambiada con "Convertir a" sin guardar: el texto no cambió, así que el savepoint de
+    /// Scintilla no la ve y no debe limpiar `isDirty`.
+    var pendingEncodingConversion = false
     /// Propiedades de .editorconfig vigentes para este documento (nil = ninguna). `editorConfigStamps`
     /// y `editorConfigResolvedURL` deciden cuándo hay que volver a leerlas.
     var editorConfig: EditorConfigProperties?
@@ -98,7 +103,21 @@ struct ViewState: Codable, Equatable {
     var selection: String
     var firstVisibleLine: Int
     var xOffset: Int
+    /// Línea del DOCUMENTO en el borde superior. `firstVisibleLine` es de pantalla y con ajuste de
+    /// línea o plegado no coincide al reabrir; opcional para decodificar sesiones de la 1.6.0.
+    var firstVisibleDocLine: Int? = nil
 }
+
+// BEGIN-PURE
+enum ScrollFixStep: Equatable { case done, correct(toDocLine: Int), giveUp }
+
+/// Con ajuste de línea Scintilla calcula las alturas al pintar, así que el primer
+/// SETFIRSTVISIBLELINE puede quedar corto: se reintenta en cada pintura hasta acertar.
+func scrollFixStep(savedDocLine: Int, currentTopDocLine: Int, attempt: Int, maxAttempts: Int = 8) -> ScrollFixStep {
+    if attempt > maxAttempts { return .giveUp }
+    return savedDocLine == currentTopDocLine ? .done : .correct(toDocLine: savedDocLine)
+}
+// END-PURE
 
 /// Scroll a aplicar al activar un documento. El scroll horizontal (xOffset) y la primera
 /// línea visible son de la VISTA, no del documento: SCI_SETDOCPOINTER no los toca
@@ -117,7 +136,11 @@ func restoredScroll(for viewState: ViewState?, wrapping: Bool) -> (firstVisibleL
 func applyRestoredScroll(_ viewState: ViewState?, to editor: ScintillaView) {
     let wrapping = ScintillaView.directCall(editor, message: SCI_GETWRAPMODE, wParam: 0, lParam: 0) != SC_WRAP_NONE
     let scroll = restoredScroll(for: viewState, wrapping: wrapping)
-    _ = ScintillaView.directCall(editor, message: SCI_SETFIRSTVISIBLELINE, wParam: uptr_t(scroll.firstVisibleLine), lParam: 0)
+    var firstVisible = scroll.firstVisibleLine
+    if let docLine = viewState?.firstVisibleDocLine {
+        firstVisible = max(0, Int(ScintillaView.directCall(editor, message: SCI_VISIBLEFROMDOCLINE, wParam: uptr_t(max(0, docLine)), lParam: 0)))
+    }
+    _ = ScintillaView.directCall(editor, message: SCI_SETFIRSTVISIBLELINE, wParam: uptr_t(firstVisible), lParam: 0)
     _ = ScintillaView.directCall(editor, message: SCI_SETXOFFSET, wParam: uptr_t(scroll.xOffset), lParam: 0)
 }
 
@@ -126,6 +149,8 @@ final class TabsViewModel: ObservableObject {
         didSet { updateWatchedFolders() }
     }
     @Published private(set) var activeIndex: Int?
+    /// Corrección de scroll pendiente tras restaurar con ajuste de línea (ver handleEditorPainted).
+    private(set) var pendingScrollFix: (documentID: UUID, docLine: Int, attempt: Int)?
     /// Hoja del editor de columna (la abre Editar → Editor de columna…, la presenta ContentView).
     @Published var showColumnEditor = false
 
@@ -233,6 +258,17 @@ final class TabsViewModel: ObservableObject {
             return true
         }
 
+        // Tamaño antes de leer: pedir confirmación evita cargar medio GB a memoria sin avisar.
+        if let size = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           needsLargeOpenConfirmation(byteCount: size) {
+            let alert = NSAlert()
+            alert.messageText = L("Este archivo pesa más de 500 MB. Abrirlo puede tardar y usar mucha memoria. ¿Abrirlo de todas formas?")
+            alert.informativeText = url.lastPathComponent
+            alert.addButton(withTitle: L("Abrir de todas formas"))
+            alert.addButton(withTitle: L("Cancelar"))
+            if alert.runModal() != .alertFirstButtonReturn { return false }
+        }
+
         guard let data = try? Data(contentsOf: url) else {
             presentAlert(
                 L("No se pudo abrir \(url.lastPathComponent)."),
@@ -241,7 +277,8 @@ final class TabsViewModel: ObservableObject {
             recentFiles.remove(url)
             return false
         }
-        let file = decodeWithDetectedEncoding(data)
+        let large = isLargeFile(byteCount: data.count, thresholdMB: preferences.largeFileThresholdMB)
+        let file = decodeWithDetectedEncoding(data, sampleLimit: large ? encodingDetectionSampleBytes : nil)
         // Un NUL en el texto ya decodificado casi siempre significa UTF-16 sin BOM
         // (uchardet sólo reconoce UTF-16 por el BOM, y como NUL es UTF-8 válido el
         // archivo se decodifica "bien" pero sale ilegible) o un binario. Avisamos
@@ -252,7 +289,7 @@ final class TabsViewModel: ObservableObject {
                 detail: L("Contiene bytes nulos. Suele pasar con archivos UTF-16 sin BOM o binarios. Si conoces su codificación, recárgalo desde el menú Codificación antes de editarlo; guardar tal como está podría dañarlo.")
             )
         }
-        let profile = languageProfile(forExtension: url.pathExtension, theme: currentTheme)
+        let profile = languageProfile(forExtension: large ? "" : url.pathExtension, theme: currentTheme)
         appendAndActivate(
             text: file.text,
             url: url,
@@ -262,7 +299,8 @@ final class TabsViewModel: ObservableObject {
             encodingName: file.encodingName,
             encodingNote: file.note,
             eol: file.eol,
-            locked: LockedFiles.isLocked(url)
+            locked: LockedFiles.isLocked(url),
+            isLarge: large
         )
         activeDocument?.diskStamp = FileStamp.of(url)
         recentFiles.add(url)
@@ -348,7 +386,8 @@ final class TabsViewModel: ObservableObject {
         encodingName: String,
         encodingNote: String?,
         eol: EOLMode,
-        locked: Bool = false
+        locked: Bool = false,
+        isLarge: Bool = false
     ) {
         let docPtr = ScintillaView.directCall(editor, message: SCI_CREATEDOCUMENT, wParam: 0, lParam: 0)
         let document = Document(
@@ -362,6 +401,7 @@ final class TabsViewModel: ObservableObject {
             eol: eol
         )
         document.isLocked = locked
+        document.isLargeFile = isLarge
         // El documento saliente (si lo hay) también pierde selección/scroll al hacer
         // SETDOCPOINTER más abajo, y este camino no pasa por activate(at:) — sin esto,
         // abrir un archivo nuevo dejaría la pestaña anterior sin su viewState guardado.
@@ -379,7 +419,7 @@ final class TabsViewModel: ObservableObject {
         // Sin esto, Cmd+Z justo después de abrir vacía el documento recién cargado: para
         // Scintilla, cargar texto es "una edición más" y queda en el buffer de undo.
         _ = ScintillaView.directCall(editor, message: SCI_EMPTYUNDOBUFFER, wParam: 0, lParam: 0)
-        resetChangeHistory(editor)
+        if !document.isLargeFile { resetChangeHistory(editor) }
         _ = ScintillaView.directCall(editor, message: SCI_SETSAVEPOINT, wParam: 0, lParam: 0)
     }
 
@@ -465,6 +505,8 @@ final class TabsViewModel: ObservableObject {
     private func attachToEditor(_ document: Document) {
         refreshEditorConfig(of: document)
         preferences.activeEditorConfig = document.editorConfig
+        preferences.activeIsLargeFile = document.isLargeFile
+        documentMap.suspended = document.isLargeFile
         // Antes de cambiar de documento: la acción de deshacer abierta es del documento actual.
         CSSColorPicker.shared.endSession()
         _ = ScintillaView.directCall(editor, message: SCI_SETDOCPOINTER, wParam: 0, lParam: document.pointer)
@@ -482,7 +524,9 @@ final class TabsViewModel: ObservableObject {
         // documento recién adjuntado (el editor compara contra el estado del doc anterior).
         // Resincronizar acá contra SCI_GETMODIFY corrige cualquier isDirty que haya quedado
         // mal seteado por esa notificación falsa.
-        let modified = ScintillaView.directCall(editor, message: SCI_GETMODIFY, wParam: 0, lParam: 0) != 0
+        let modified = effectiveDirty(
+            scintillaModified: ScintillaView.directCall(editor, message: SCI_GETMODIFY, wParam: 0, lParam: 0) != 0,
+            pendingEncodingConversion: document.pendingEncodingConversion)
         if document.isDirty != modified {
             document.isDirty = modified
             objectWillChange.send()
@@ -493,12 +537,16 @@ final class TabsViewModel: ObservableObject {
         statusBar.encoding = document.encodingName
         statusBar.encodingNote = document.encodingNote
         statusBar.eol = document.eol.displayName
+        statusBar.isLargeFile = document.isLargeFile
+        find.autoHighlightEnabled = !document.isLargeFile
         statusBar.editorConfigInfo = editorConfigTooltip(of: document)
     }
 
     func syncDirtyFlagOfActiveDocument() {
         guard let document = activeDocument else { return }
-        document.isDirty = ScintillaView.directCall(editor, message: SCI_GETMODIFY, wParam: 0, lParam: 0) != 0
+        document.isDirty = effectiveDirty(
+            scintillaModified: ScintillaView.directCall(editor, message: SCI_GETMODIFY, wParam: 0, lParam: 0) != 0,
+            pendingEncodingConversion: document.pendingEncodingConversion)
     }
 
     /// Captura selección y scroll del documento activo antes de desactivarlo (cambio de
@@ -508,10 +556,14 @@ final class TabsViewModel: ObservableObject {
     /// selección/scroll vigente del documento activo antes de persistir la sesión.
     func saveViewStateOfActive() {
         guard let document = activeDocument else { return }
+        // Con una corrección de scroll pendiente la línea leída aún no es la buena.
+        var docLine = firstVisibleDocumentLine(editor)
+        if let fix = pendingScrollFix, fix.documentID == document.id { docLine = fix.docLine }
         document.viewState = ViewState(
             selection: selectionSerialized(editor),
             firstVisibleLine: Int(ScintillaView.directCall(editor, message: SCI_GETFIRSTVISIBLELINE, wParam: 0, lParam: 0)),
-            xOffset: Int(ScintillaView.directCall(editor, message: SCI_GETXOFFSET, wParam: 0, lParam: 0))
+            xOffset: Int(ScintillaView.directCall(editor, message: SCI_GETXOFFSET, wParam: 0, lParam: 0)),
+            firstVisibleDocLine: docLine
         )
     }
 
@@ -528,6 +580,33 @@ final class TabsViewModel: ObservableObject {
             setSelectionSerialized(editor, viewState.selection)
         }
         applyRestoredScroll(document.viewState, to: editor)
+        let wrapping = ScintillaView.directCall(editor, message: SCI_GETWRAPMODE, wParam: 0, lParam: 0) != SC_WRAP_NONE
+        if wrapping, let docLine = document.viewState?.firstVisibleDocLine {
+            pendingScrollFix = (document.id, docLine, 0)
+        } else {
+            pendingScrollFix = nil
+        }
+    }
+
+    /// Se llama en cada pintura (SCN_PAINTED): sin corrección pendiente no hace nada.
+    func handleEditorPainted() {
+        guard var fix = pendingScrollFix else { return }
+        guard activeDocument?.id == fix.documentID else { pendingScrollFix = nil; return }
+        fix.attempt += 1
+        let step = scrollFixStep(savedDocLine: fix.docLine, currentTopDocLine: firstVisibleDocumentLine(editor), attempt: fix.attempt)
+        switch step {
+        case .done, .giveUp:
+            pendingScrollFix = nil
+        case .correct(let docLine):
+            pendingScrollFix = fix
+            // Scrollear dentro de SCN_PAINTED mueve la clip view a mitad de pintura: se difiere.
+            let id = fix.documentID
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.pendingScrollFix?.documentID == id, self.activeDocument?.id == id else { return }
+                let visible = ScintillaView.directCall(self.editor, message: SCI_VISIBLEFROMDOCLINE, wParam: uptr_t(docLine), lParam: 0)
+                _ = ScintillaView.directCall(self.editor, message: SCI_SETFIRSTVISIBLELINE, wParam: uptr_t(visible), lParam: 0)
+            }
+        }
     }
 
     /// Se llama desde los callbacks SCN_SAVEPOINTLEFT/SCN_SAVEPOINTREACHED de Scintilla (vía
@@ -536,6 +615,8 @@ final class TabsViewModel: ObservableObject {
     /// savepoint solo cruza con ediciones/undo/redo genuinos.
     func setActiveDirty(_ dirty: Bool) {
         guard let document = activeDocument, document.isDirty != dirty else { return }
+        let dirty = effectiveDirty(scintillaModified: dirty, pendingEncodingConversion: document.pendingEncodingConversion)
+        if document.isDirty == dirty { return }
         document.isDirty = dirty
         // Document es una clase dentro de un array @Published: mutarle isDirty no
         // republica nada por sí solo, y el punto de la pestaña no aparecería.
@@ -737,7 +818,7 @@ final class TabsViewModel: ObservableObject {
             // que sí está en pantalla (ScintillaView es uno solo y compartido).
             if new.pathExtension.lowercased() != previousExtension {
                 document.forcedLanguageName = nil
-                document.languageProfile = languageProfile(forExtension: new.pathExtension, theme: currentTheme)
+                document.languageProfile = profile(forExtension: new.pathExtension, of: document)
                 if document === activeDocument {
                     reapplyPreferencesAndTheme()
                 }
@@ -787,10 +868,16 @@ final class TabsViewModel: ObservableObject {
     // MARK: - Tema (claro/oscuro, sigue al sistema)
 
     private func profile(for document: Document, theme: EditorTheme) -> LanguageProfile {
+        if document.isLargeFile { return languageProfile(forExtension: "", theme: theme) }
         if let name = document.forcedLanguageName {
             return languageProfile(byLanguageName: name, theme: theme)
         }
         return languageProfile(forExtension: document.url?.pathExtension ?? "", theme: theme)
+    }
+
+    /// Perfil que corresponde a una extensión nueva (guardar como/renombrar): texto plano si es archivo grande.
+    func profile(forExtension ext: String, of document: Document) -> LanguageProfile {
+        languageProfile(forExtension: document.isLargeFile ? "" : ext, theme: currentTheme)
     }
 
     func reapplyCurrentTheme(colorScheme: ColorScheme) {
@@ -833,6 +920,22 @@ final class TabsViewModel: ObservableObject {
         publishFileInfo(of: document)
     }
 
+    /// Recalcula `isLargeFile` tras releer de disco (el archivo pudo crecer o achicarse) y re-perfila el
+    /// documento activo; el resto de la vista lo toma `reapplyPreferencesAndTheme` y los guards por documento.
+    func refreshLargeFileState(_ document: Document, byteCount: Int) {
+        let large = isLargeFile(byteCount: byteCount, thresholdMB: preferences.largeFileThresholdMB)
+        guard large != document.isLargeFile else { return }
+        document.isLargeFile = large
+        document.languageProfile = profile(for: document, theme: currentTheme)
+        if document === activeDocument {
+            preferences.activeIsLargeFile = large
+            documentMap.suspended = large
+            reapplyPreferencesAndTheme()
+            if !large { resetChangeHistory(editor) }
+            objectWillChange.send()
+        }
+    }
+
     // MARK: - Recargar con encoding forzado (relee del disco, no reinterpreta en memoria)
 
     func reload(activeDocumentWithEncoding encodingName: String) {
@@ -841,10 +944,7 @@ final class TabsViewModel: ObservableObject {
             return
         }
         guard let data = try? Data(contentsOf: url) else { return }
-        let cfEncoding = CFStringConvertIANACharSetNameToEncoding(encodingName as CFString)
-        guard cfEncoding != kCFStringEncodingInvalidId else { return }
-        let nsEncoding = CFStringConvertEncodingToNSStringEncoding(cfEncoding)
-        let encoding = String.Encoding(rawValue: nsEncoding)
+        guard let encoding = stringEncoding(named: encodingName) else { return }
         guard let text = String(data: data, encoding: encoding) else {
             presentAlert(
                 L("No se pudo releer \(document.displayName) como \(encodingName)."),
@@ -857,17 +957,20 @@ final class TabsViewModel: ObservableObject {
         document.encodingNote = L("Forzado manualmente desde el menú Codificación.")
         document.eol = detectEOL(text)
         _ = ScintillaView.directCall(editor, message: SCI_SETEOLMODE, wParam: uptr_t(editorConfigEOLMode(for: document).rawValue), lParam: 0)
-        publishFileInfo(of: document)
         // Se invalida en vez de dejar que Scintilla la acote: forzar un encoding puede cambiar
         // radicalmente el contenido decodificado (mojibake -> texto real), así que la posición
         // de scroll/selección vieja ya no tiene relación con lo que el usuario ve.
         document.viewState = nil
+        refreshLargeFileState(document, byteCount: data.count)
+        // Después de refreshLargeFileState: la etiqueta y el contador de búsqueda dependen de isLargeFile.
+        publishFileInfo(of: document)
         loadText(editor, text)
         // Mismo motivo que en appendAndActivate: sin esto, Cmd+Z después de recargar
         // vaciaría el documento en vez de deshacer una edición real.
         _ = ScintillaView.directCall(editor, message: SCI_EMPTYUNDOBUFFER, wParam: 0, lParam: 0)
-        resetChangeHistory(editor)
+        if !document.isLargeFile { resetChangeHistory(editor) }
         document.diskStamp = FileStamp.of(url)
+        document.pendingEncodingConversion = false
         document.isDirty = false
         _ = ScintillaView.directCall(editor, message: SCI_SETSAVEPOINT, wParam: 0, lParam: 0)
     }

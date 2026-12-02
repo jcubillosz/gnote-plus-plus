@@ -42,7 +42,8 @@ struct FindBarView: View {
                     .help(L("Solo palabras completas"))
                     .onChange(of: find.wholeWord) { _ in scheduleHighlight() }
 
-                Text(find.statusMessage ?? (find.matchCount == 0 && !find.findText.isEmpty ? L("Sin resultados") : "\(find.currentMatchIndex)/\(find.matchCount)"))
+                Text(find.statusMessage ?? (!find.autoHighlightEnabled && !find.findText.isEmpty ? "" : find.matchCount == 0 && !find.findText.isEmpty ? L("Sin resultados") : "\(find.currentMatchIndex)/\(find.matchCount)"))
+                    .help(!find.autoHighlightEnabled ? L("Archivo grande: sin conteo automático de coincidencias") : "")
                     .foregroundStyle(palette.secondaryTextStyle)
                     .font(.system(size: 11))
                     .lineLimit(1)

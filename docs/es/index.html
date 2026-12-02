@@ -32,7 +32,7 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Editor de Markdown y código",
   "operatingSystem": "macOS 13 o superior (Apple silicon)",
-  "softwareVersion": "1.6.0",
+  "softwareVersion": "1.7.0",
   "dateModified": "2026-12-01",
   "description": "Editor de Markdown y código, gratuito, de código abierto para macOS, basado en el código de Notepad++: vista previa de Markdown en vivo con diagramas Mermaid para prompts de IA, documentación y contenido web, y coloreado de sintaxis para todos los lenguajes de Notepad++.",
   "downloadUrl": "https://github.com/jcubillosz/gnote-plus-plus/releases/latest",
@@ -87,7 +87,7 @@
         <div class="actions">
           <a class="button button-primary" href="https://github.com/jcubillosz/gnote-plus-plus/releases/latest">Descargar para Mac</a>
         </div>
-        <p class="fineprint">Versión 1.6.0 (<a href="changelog/">novedades</a>). Requiere macOS 13 o superior en Apple silicon. Firmada y notarizada por Apple.</p>
+        <p class="fineprint">Versión 1.7.0 (<a href="changelog/">novedades</a>). Requiere macOS 13 o superior en Apple silicon. Firmada y notarizada por Apple.</p>
       </div>
       <img class="pitch-logo" src="../logo.png" width="240" height="240" alt="Logo de GNote++: un gato negro sosteniendo una hoja con el nombre GNote++">
     </div>
@@ -162,13 +162,23 @@
         <li>Buscar y reemplazar con <strong>expresiones regulares</strong>; <strong>buscar en archivos</strong> de una carpeta.</li>
       </ul>
       <ul>
-        <li><strong>Codificación y fin de línea</strong> detectados y conservados al guardar.</li>
+        <li><strong>Codificación y fin de línea</strong> detectados y conservados al guardar; convertir a otra codificación.</li>
+        <li><strong>Archivos grandes</strong> (logs, volcados de cientos de MB) se abren como texto plano, sin las funciones pesadas.</li>
+        <li><strong>Exportar e importar ajustes</strong>, fragmentos y macros.</li>
         <li>Pestañas, árbol de archivos, restauración de sesión, recarga de archivos cambiados en disco.</li>
       </ul>
     </div>
     <figure>
       <img src="../screenshots/editor.png" width="1600" height="970" loading="lazy" alt="GNote++ editando un archivo Swift con árbol de archivos, pestañas, coloreado de sintaxis, plegado de código y minimapa">
       <figcaption>Edición de código con árbol de archivos, plegado y minimapa.</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/themes.png" width="1600" height="969" loading="lazy" alt="GNote++ con el tema Solarized Light: editor, pestañas y barra lateral con los colores del tema">
+      <figcaption>Más de 20 temas de Notepad++; pestañas, barra lateral y barra de estado toman los colores del tema.</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/large-file.png" width="1600" height="969" loading="lazy" alt="Un log de servidor de 14 MB abierto en modo archivo grande, con Archivo grande en la barra de estado">
+      <figcaption>Los logs grandes se abren como texto plano, sin las funciones pesadas.</figcaption>
     </figure>
     <figure>
       <img src="../screenshots/highlights.png" width="1600" height="970" loading="lazy" alt="Buscar con resaltar todo: cada coincidencia marcada en un archivo Swift, tema oscuro">

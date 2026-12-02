@@ -129,6 +129,11 @@ enum SessionBackup {
     /// Escribe o borra el respaldo de un documento. false solo si una escritura sincrónica falló.
     @MainActor
     private static func process(_ document: Document, tabs: TabsViewModel, synchronous: Bool) -> Bool {
+        // Copiar cientos de MB cada 7 s no es viable: el archivo grande no se respalda (⌘Q lo pregunta).
+        guard shouldBackup(isLargeFile: document.isLargeFile) else {
+            deleteBackup(of: document)
+            return true
+        }
         // Archivo: solo si tiene cambios sin guardar. Sin título: solo si tiene texto.
         let text: String? = (document.url != nil && !document.isDirty) ? nil : tabs.text(of: document)
         guard let text, document.url != nil || !text.isEmpty else {
@@ -160,3 +165,24 @@ enum SessionBackup {
         return true
     }
 }
+
+// BEGIN-PURE
+func shouldBackup(isLargeFile: Bool) -> Bool { !isLargeFile }
+
+struct QuitPlan<T> {
+    /// Los que lista la alerta y guarda "Guardar todo".
+    let listed: [T]
+    /// "Descartar" puede borrar los respaldos solo si ninguno cubrió cambios de otros documentos.
+    let discardMayDeleteBackups: Bool
+}
+
+func quitPlan<T>(dirty: [T], backupCovered: Bool, isLarge: (T) -> Bool) -> QuitPlan<T> {
+    QuitPlan(listed: documentsNeedingQuitPrompt(dirty: dirty, backupCovered: backupCovered, isLarge: isLarge),
+             discardMayDeleteBackups: !backupCovered)
+}
+
+/// Documentos que obligan a preguntar al salir: con respaldo solo los que el respaldo no cubre.
+func documentsNeedingQuitPrompt<T>(dirty: [T], backupCovered: Bool, isLarge: (T) -> Bool) -> [T] {
+    backupCovered ? dirty.filter(isLarge) : dirty
+}
+// END-PURE

@@ -22,9 +22,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>cl.jcubillos.gnotepp</string>
 	<key>CFBundleVersion</key>
-	<string>1.7.0</string>
+	<string>1.8.0</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.7.0</string>
+	<string>1.8.0</string>
 	<key>CFBundleIconFile</key>
 	<string>GNotePP</string>
 	<key>CFBundlePackageType</key>
@@ -70,6 +70,53 @@
 				<string>public.json</string>
 				<string>public.xml</string>
 				<string>public.yaml</string>
+				<string>public.html</string>
+				<string>public.css</string>
+			</array>
+		</dict>
+		<!-- Extensiones sin tipo propio en macOS (o con uno ajeno: .ts es video MPEG). Van en una
+		     entrada aparte porque LSItemContentTypes anula CFBundleTypeExtensions. -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Código y configuración</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>toml</string>
+				<string>ini</string>
+				<string>conf</string>
+				<string>cfg</string>
+				<string>properties</string>
+				<string>editorconfig</string>
+				<string>env</string>
+				<string>ts</string>
+				<string>tsx</string>
+				<string>jsx</string>
+				<string>vue</string>
+				<string>scss</string>
+				<string>less</string>
+				<string>go</string>
+				<string>rs</string>
+				<string>lua</string>
+				<string>sql</string>
+				<string>cs</string>
+				<string>kt</string>
+				<string>dart</string>
+				<string>ps1</string>
+				<string>cmake</string>
+				<string>mk</string>
+				<string>diff</string>
+				<string>patch</string>
+				<string>json5</string>
+				<string>jsonc</string>
+				<string>tex</string>
+				<string>r</string>
+				<string>jl</string>
+				<string>zig</string>
+				<string>nim</string>
 			</array>
 		</dict>
 	</array>

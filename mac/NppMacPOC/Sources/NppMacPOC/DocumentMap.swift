@@ -87,10 +87,6 @@ final class DocumentMapView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
 
-    private func call(_ view: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(view, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
-
     private func configure() {
         for margin in 0..<5 {
             _ = call(map, SCI_SETMARGINWIDTHN, margin, 0)

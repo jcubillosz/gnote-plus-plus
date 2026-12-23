@@ -56,8 +56,8 @@ extension TabsViewModel {
         switch charset {
         case "utf-8": return (.utf8, "UTF-8")
         case "latin1": return (.isoLatin1, "ISO-8859-1")
-        case "utf-16le": return (.utf16LittleEndian, "UTF-16 LE")
-        case "utf-16be": return (.utf16BigEndian, "UTF-16 BE")
+        case "utf-16le": return (.utf16LittleEndian, "UTF-16LE")
+        case "utf-16be": return (.utf16BigEndian, "UTF-16BE")
         default: return nil
         }
     }

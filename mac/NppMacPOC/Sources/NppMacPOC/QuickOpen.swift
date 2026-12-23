@@ -101,10 +101,24 @@ final class FileIndex: ObservableObject {
     /// en vez de vaciarlo y mostrar resultados parciales.
     private var isComplete = false
 
+    /// El índice se arma recién con el primer "Abrir rápido": son hasta 50 000 rutas y ~90 MB que no
+    /// todos usan. Después se mantiene al día por el resto de la sesión.
+    private var isActive = false
+
+    func activate() {
+        guard !isActive else { return }
+        isActive = true
+        if let root { start(root: root) }
+    }
+
     /// `debounced` (desde el watcher): agrupa los eventos de 1 s y, si ya hay un recorrido en
     /// curso, lo deja terminar y repite después; cancelar y reiniciar con cada evento de una
     /// carpeta que cambia sin parar (un build escribiendo) no terminaría nunca.
     func reindex(root: URL?, debounced: Bool = false) {
+        guard isActive else {
+            self.root = root
+            return
+        }
         if debounced {
             guard pendingRefresh == nil else { return }
             let item = DispatchWorkItem { [weak self] in
@@ -468,8 +482,9 @@ private final class QuickOpenSession {
 
 func showQuickOpen(_ panel: QuickPanelViewModel, tabs: TabsViewModel, index: FileIndex, root: URL?,
                    initialQuery: String = "") {
-    // Red de seguridad: normalmente FileTree ya lo indexó al abrir la carpeta.
+    // Red de seguridad: normalmente FileTree ya le dio la carpeta al abrirla.
     if index.root?.standardizedFileURL != root?.standardizedFileURL { index.reindex(root: root) }
+    index.activate()
     let session = QuickOpenSession(panel: panel, tabs: tabs, index: index, root: root)
     panel.show(placeholder: L("Abrir archivo, :línea, @símbolo o #símbolo del proyecto…"), query: initialQuery) { query in
         session.items(for: query)

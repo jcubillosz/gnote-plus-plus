@@ -237,6 +237,42 @@ func prettierConfigFile(searchingUpFrom directory: URL,
     }
 }
 
+/// `rust-toolchain(.toml)` que rige en `directory`, si puede apuntar a un toolchain dentro del
+/// proyecto (`path`): el `rustfmt` de ~/.cargo/bin es el proxy de rustup y ejecutaría ese binario.
+/// rustup usa el archivo más cercano y, en la misma carpeta, prefiere el que no lleva extensión.
+func rustToolchainFile(searchingUpFrom directory: URL,
+                       home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+    let homePath = canonicalFilePath(home)
+    var dir = directory.standardizedFileURL
+    while canonicalFilePath(dir) != homePath {
+        for name in ["rust-toolchain", "rust-toolchain.toml"] {
+            let candidate = dir.appendingPathComponent(name)
+            guard let data = try? Data(contentsOf: candidate) else { continue }
+            let text = String(decoding: data, as: UTF8.self)
+            // Sin parsear TOML: una barra invertida puede esconder la clave ("p\u0061th").
+            return text.contains("path") || text.contains("\\") ? candidate : nil
+        }
+        if dir.path == "/" { return nil }
+        dir = dir.deletingLastPathComponent()
+    }
+    return nil
+}
+
+/// Archivo del proyecto por el que correr `tool` podría ejecutar código del proyecto.
+private func projectConfigFile(for tool: String, searchingUpFrom directory: URL, home: URL) -> URL? {
+    switch tool {
+    case "prettier": return prettierConfigFile(searchingUpFrom: directory, home: home)
+    case "rustfmt": return rustToolchainFile(searchingUpFrom: directory, home: home)
+    default: return nil
+    }
+}
+
+/// rustup busca `rust-toolchain` desde la carpeta de trabajo: ignorarlo es correr fuera del proyecto.
+func formatterWorkingDirectory(_ spec: FormatterSpec, fileURL: URL?, ignoreProjectConfig: Bool,
+                               home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+    ignoreProjectConfig && spec.tool == "rustfmt" ? home : fileURL?.deletingLastPathComponent()
+}
+
 /// Argumentos finales: `--no-config` deja a prettier sin buscar configuración (ni la del proyecto
 /// ni los plugins/módulos que esta nombre).
 func formatterArguments(_ spec: FormatterSpec, fileName: String, ignoreProjectConfig: Bool) -> [String] {
@@ -247,7 +283,7 @@ func formatterArguments(_ spec: FormatterSpec, fileName: String, ignoreProjectCo
 
 enum FormatterResolution {
     case run(FormatterSpec, executable: URL, searchPath: String, ignoreProjectConfig: Bool)
-    /// El proyecto trae la herramienta (`executable`) o una configuración de prettier (`config`) y su
+    /// El proyecto trae la herramienta (`executable`) o una configuración que ejecuta código (`config`) y su
     /// carpeta no es de confianza: no se ejecutó nada. `trustRoot` cubre ambos.
     case needsTrust(FormatterSpec, executable: URL?, config: URL?, trustRoot: URL)
     case notFound
@@ -269,8 +305,8 @@ func resolveFormatter(_ candidates: [FormatterSpec], fileURL: URL?, projectFolde
                                                 systemDirectories: directories, home: home) else { continue }
         let untrustedTool = location.trustRoot.flatMap { isTrusted($0) ? nil : $0 }
         var untrustedConfig: (file: URL, root: URL)?
-        if spec.tool == "prettier", !ignoreProjectConfig, let fileURL,
-           let config = prettierConfigFile(searchingUpFrom: fileURL.deletingLastPathComponent(), home: home) {
+        if !ignoreProjectConfig, let fileURL,
+           let config = projectConfigFile(for: spec.tool, searchingUpFrom: fileURL.deletingLastPathComponent(), home: home) {
             let configDir = config.deletingLastPathComponent()
             let root = projectFolder.flatMap { folder in
                 projectPath.map { isPath(canonicalFilePath(configDir), inside: $0) } == true ? folder : nil
@@ -321,10 +357,10 @@ private func askToRunProjectCode(tool: String, executable: URL?, config: URL?, t
         alert.messageText = L("Esta carpeta trae su propia versión de \(tool).")
         details.append(L("Ejecutarla corre código del proyecto."))
         if config != nil {
-            details.append(L("Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto."))
+            details.append(L("Esta carpeta tiene configuración de \(tool), que puede ejecutar código del proyecto."))
         }
     } else {
-        alert.messageText = L("Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto.")
+        alert.messageText = L("Esta carpeta tiene configuración de \(tool), que puede ejecutar código del proyecto.")
     }
     details.append(([trustRoot] + (config.map { [$0] } ?? [])).map(\.path).joined(separator: "\n"))
     let canTrust = ProjectTrust.shared.canTrust(trustRoot)
@@ -338,7 +374,7 @@ private func askToRunProjectCode(tool: String, executable: URL?, config: URL?, t
         alert.addButton(withTitle: L("Confiar en la carpeta")).keyEquivalent = ""
         choices.append(.trust)
     }
-    // Con configuración, la opción segura es la del sistema y además sin configuración (`--no-config`).
+    // Con configuración, la opción segura es la del sistema y además sin esa configuración.
     alert.addButton(withTitle: config != nil ? L("Formatear sin la configuración del proyecto")
                                              : L("Usar la instalada en el sistema")).keyEquivalent = "\r"
     choices.append(.withoutProject)
@@ -398,6 +434,7 @@ func formatWithExternalTool(tabs: TabsViewModel, sidebarRoot: URL?) {
                     }
                 case .run(let spec, let executable, let searchPath, let ignoreProjectConfig):
                     runFormatter(spec, executable: executable, searchPath: searchPath,
+                                 cwd: formatterWorkingDirectory(spec, fileURL: fileURL, ignoreProjectConfig: ignoreProjectConfig),
                                  arguments: formatterArguments(spec, fileName: fileName,
                                                                ignoreProjectConfig: ignoreProjectConfig))
                 }
@@ -405,9 +442,9 @@ func formatWithExternalTool(tabs: TabsViewModel, sidebarRoot: URL?) {
         }
     }
 
-    func runFormatter(_ spec: FormatterSpec, executable: URL, searchPath: String, arguments: [String]) {
+    func runFormatter(_ spec: FormatterSpec, executable: URL, searchPath: String, cwd: URL?, arguments: [String]) {
         ExternalProcess.run(executable, args: arguments, stdin: Data(original.utf8),
-                            cwd: fileURL?.deletingLastPathComponent(), env: ["PATH": searchPath],
+                            cwd: cwd, env: ["PATH": searchPath],
                             timeout: formatterTimeout) { result in
             switch result {
             case .failure(.timeout):

@@ -264,8 +264,7 @@ func playMacroMultipleTimesDialog(tabs: TabsViewModel) {
     let alert = NSAlert()
     alert.messageText = L("Reproducir varias veces")
     alert.informativeText = L("Cantidad de repeticiones")
-    alert.addButton(withTitle: L("OK"))
-    alert.addButton(withTitle: L("Cancelar"))
+    alert.addButtons(confirm: L("OK"))
     alert.accessoryView = stack
     alert.window.initialFirstResponder = field
     guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -284,8 +283,7 @@ func saveCurrentMacroDialog(macros: MacroRecorder) {
     let alert = NSAlert()
     alert.messageText = L("Guardar macro actual")
     alert.informativeText = L("Nombre de la macro")
-    alert.addButton(withTitle: L("Guardar"))
-    alert.addButton(withTitle: L("Cancelar"))
+    alert.addButtons(confirm: L("Guardar"))
     alert.accessoryView = field
     alert.window.initialFirstResponder = field
     guard alert.runModal() == .alertFirstButtonReturn else { return }

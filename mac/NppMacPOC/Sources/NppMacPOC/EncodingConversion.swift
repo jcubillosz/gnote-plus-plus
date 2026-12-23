@@ -63,6 +63,7 @@ extension TabsViewModel {
         document.encoding = encoding
         document.encodingName = name
         document.encodingNote = L("Convertido desde \(previous).")
+        document.writesUTF16BOM = true
         document.pendingEncodingConversion = true
         document.isDirty = true
         // Sin edición de texto nadie más marca el respaldo: sin esto la conversión no entraría al tick.

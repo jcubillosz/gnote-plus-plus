@@ -17,10 +17,6 @@ let MARGIN_CHANGE_HISTORY: Int = 3
 let SCI_INSERTTEXT: UInt32 = 2003
 let SCI_DELETERANGE: UInt32 = 2645
 
-private func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-    Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-}
-
 // MARK: - Historial de cambios
 
 func configureChangeHistoryMargin(_ editor: ScintillaView) {

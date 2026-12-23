@@ -121,24 +121,37 @@ Wine, no emulation. Signed and notarized by Apple.
 
 GNote++ is not affiliated with or endorsed by Notepad++.
 
-## What's new in 1.7.0
+## What's new in 1.8.0
 
-- **Large files:** files over 50 MB (configurable in Settings → Editor) open as
-  plain text without the heavy features — highlighting, word wrap, minimap,
-  spell checker, git, outline, continuous backup — so logs and dumps of hundreds
-  of MB can be opened, scrolled, searched and saved. The status bar shows
-  "Large file". Opening a file over 500 MB asks for confirmation.
-- **Export and import settings** (File → Export Settings… / Import Settings…):
-  preferences, snippets and macros in a JSON file, to move them to another Mac or
-  back them up. A copy of the current settings is saved before importing.
-  Trusted folders are never imported.
-- **Convert to another encoding** (Encoding → Convert to): keeps the text and
-  saves it in another encoding (e.g. Latin-1 → UTF-8); shows the line and column
-  of any character that doesn't fit.
-- **Fixes:** returning to a tab (or relaunching the app) with word wrap on now
-  shows the same line instead of landing above or below it; the editor can no
-  longer end up blank after closing every tab and opening another; clicking the
-  git margin to restore a block responds on the right strip.
+- **Security:** opening a folder or file from a maliciously prepared git
+  repository can no longer run programs through its submodules or through the
+  download of missing objects. In the file tree, a submodule is marked as
+  modified when it points to another commit, no longer for loose changes inside it.
+- **Security:** the Markdown preview only opens links and toggles tasks when you
+  click; a document can no longer open the browser on its own.
+- **Replace All:** replacing with nothing no longer leaves adjacent matches
+  behind; patterns that can match nothing (`.*`, `x*`) no longer flood the
+  document with copies, and the 100,000 replacement limit is gone.
+- **Faster with large folders:** the file tree no longer re-reads the disk while
+  you edit, changes inside `node_modules`, `.build` and similar folders no longer
+  query git or re-index the project, and the Quick Open (⌘T) index is built only
+  when you first use it.
+- **Find:** an invalid regular expression is reported as such instead of showing
+  "No results", and Mark All no longer has a limit. Find in Files uses the unsaved
+  text of every open tab, not just the active one.
+- **UTF-16:** files keep their byte order when saved, and files converted to
+  UTF-16 open correctly again.
+- **Mermaid 11.17:** diagrams with line breaks (`<br/>`) in their text no longer
+  show as a broken image, and one that never finishes or crashes the engine no
+  longer blocks the others. The new version also fixes several security advisories.
+- **Safer dialogs:** Escape always cancels, and Enter no longer confirms actions
+  that lose changes or can't be undone.
+- **Continuous backup:** if it can't write, it tells you and tries again.
+- **Open With:** Finder offers GNote++ for HTML, CSS, TOML, TypeScript and other
+  code extensions.
+- **Other fixes:** the `.editorconfig` line ending is kept after an external
+  reload; Replace in Files lists the files it couldn't read; `rustfmt` asks for
+  folder trust when the project defines its own toolchain.
 
 [Full release history](https://jcubillosz.github.io/gnote-plus-plus/changelog/)
 
@@ -172,31 +185,42 @@ la detección de codificación (uchardet) y las definiciones de lenguajes y tema
 
 ## Descargar
 
-**[GNote++.dmg — v1.7.0](releases/v1.7.0/GNote++.dmg)** (también en
-[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.7.0)).
+**[GNote++.dmg — v1.8.0](releases/v1.8.0/GNote++.dmg)** (también en
+[Releases](https://github.com/jcubillosz/gnote-plus-plus/releases/tag/v1.8.0)).
 Firmado con Developer ID y notarizado por Apple — se abre sin advertencias de
 Gatekeeper.
 
-### Novedades en 1.7.0
+### Novedades en 1.8.0
 
-- **Archivos grandes:** los archivos de más de 50 MB (configurable en Ajustes →
-  Editor) se abren como texto plano y sin las funciones pesadas — coloreado,
-  ajuste de línea, minimapa, corrector, git, esquema, respaldo continuo — para
-  que logs y volcados de cientos de MB se puedan abrir, recorrer, buscar y
-  guardar. La barra de estado muestra "Archivo grande". Sobre 500 MB se pide
-  confirmación antes de abrir.
-- **Exportar e importar ajustes** (Archivo → Exportar ajustes… / Importar
-  ajustes…): preferencias, fragmentos y macros en un archivo JSON, para llevarlos
-  a otra Mac o respaldarlos. Antes de importar se guarda una copia de los
-  ajustes actuales. Las carpetas de confianza nunca se importan.
-- **Convertir a otra codificación** (Codificación → Convertir a): mantiene el
-  texto y lo guarda en otra codificación (por ejemplo Latin-1 → UTF-8); avisa
-  con línea y columna si algún carácter no cabe.
-- **Correcciones:** al volver a una pestaña (o al relanzar la app) con ajuste de
-  línea, la vista vuelve a la misma línea en vez de caer más arriba o más abajo;
-  el editor ya no puede quedar sin dibujarse al cerrar todas las pestañas y abrir
-  otra; el clic en el margen git para restaurar un bloque responde en la franja
-  correcta.
+- **Seguridad:** abrir una carpeta o un archivo de un repositorio git preparado con
+  mala intención ya no puede ejecutar programas a través de sus submódulos ni de
+  la descarga de objetos faltantes. En el árbol, un submódulo se marca como
+  modificado cuando apunta a otro commit, ya no por cambios sueltos dentro de él.
+- **Seguridad:** la vista previa de Markdown solo abre enlaces y marca tareas
+  cuando haces clic; un documento ya no puede abrir el navegador por su cuenta.
+- **Reemplazar todos:** al reemplazar por vacío ya no quedan coincidencias
+  contiguas sin borrar; patrones que pueden coincidir con nada (`.*`, `x*`) ya no
+  llenan el documento de copias, y desaparece el límite de 100 000 reemplazos.
+- **Más rápido con carpetas grandes:** el árbol de archivos ya no vuelve a leer el
+  disco mientras editas, los cambios dentro de `node_modules`, `.build` y carpetas
+  similares ya no vuelven a consultar git ni a indexar el proyecto, y el índice de
+  Abrir rápido (⌘T) se arma recién cuando lo usas.
+- **Buscar:** una expresión regular no válida se avisa como tal en vez de mostrar
+  "Sin resultados", y Marcar todo ya no tiene límite. Buscar en archivos usa el
+  texto sin guardar de todas las pestañas abiertas, no solo de la activa.
+- **UTF-16:** los archivos conservan su orden de bytes al guardar, y los
+  convertidos a UTF-16 se vuelven a abrir correctamente.
+- **Mermaid 11.17:** los diagramas con saltos de línea (`<br/>`) en sus textos ya
+  no se ven como una imagen rota, y uno que no termina o hace fallar al motor ya no
+  bloquea a los demás. La versión nueva corrige además varios avisos de seguridad.
+- **Diálogos más seguros:** Escape siempre cancela, y Enter ya no confirma las
+  acciones que pierden cambios o no se pueden deshacer.
+- **Respaldo continuo:** si no se puede escribir, avisa y lo vuelve a intentar.
+- **Abrir con:** Finder ofrece GNote++ para HTML, CSS, TOML, TypeScript y otras
+  extensiones de código.
+- **Otras correcciones:** se respeta el fin de línea de `.editorconfig` tras una
+  recarga externa; Reemplazar en archivos lista los archivos que no pudo leer;
+  `rustfmt` pide confianza de carpeta si el proyecto define su propio toolchain.
 
 [Historial completo de versiones](https://jcubillosz.github.io/gnote-plus-plus/es/changelog/)
 

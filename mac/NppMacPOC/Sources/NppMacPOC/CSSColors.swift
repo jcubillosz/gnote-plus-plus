@@ -425,10 +425,6 @@ final class CSSColorPicker: NSObject {
     private var applying = false
     private var closeObserver: NSObjectProtocol?
 
-    private func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
-
     func begin(editor: ScintillaView) {
         endSession()
         guard call(editor, SCI_GETREADONLY) == 0 else { NSSound.beep(); return }

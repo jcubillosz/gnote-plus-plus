@@ -207,10 +207,6 @@ final class CompareWindowController: NSWindowController, NSWindowDelegate {
         Self.open[key] = nil
     }
 
-    private func call(_ view: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(view, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
-
     private func configure(_ view: ScintillaView) {
         // Sin ajuste de línea: fila de la izquierda = fila de la derecha en pantalla.
         _ = call(view, SCI_SETWRAPMODE, SC_WRAP_NONE)

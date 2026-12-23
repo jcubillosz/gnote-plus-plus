@@ -102,8 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var didBecomeActiveObserver: NSObjectProtocol?
     private var backupTimer: Timer?
 
-    /// Registra el guardado de sesión al cerrar la app. Se llama una sola vez desde el
-    /// onAppear de la ventana principal, cuando ya existen `tabs` y `fileTree`.
     /// Al volver a la app se revisan todos los documentos abiertos contra disco: red de
     /// seguridad por si FSEvents no entregó algún evento (ver ExternalFileChanges.swift).
     func observeActivationForExternalChanges() {
@@ -112,9 +110,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
             self?.tabs?.checkExternalChanges()
+            // FSEvents no sigue enlaces: lo que cambió dentro de una carpeta enlazada se ve acá.
+            self?.fileTree?.refresh()
         }
     }
 
+    /// Registra el guardado de sesión al cerrar la app. Se llama una sola vez desde el
+    /// onAppear de la ventana principal, cuando ya existen `tabs` y `fileTree`.
     func observeTerminationForSessionSave() {
         guard willTerminateObserver == nil else { return }
         willTerminateObserver = NotificationCenter.default.addObserver(

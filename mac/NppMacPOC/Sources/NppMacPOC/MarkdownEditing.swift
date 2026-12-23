@@ -9,10 +9,6 @@ private let SCE_MARKDOWN_CODE = 19
 private let SCE_MARKDOWN_CODE2 = 20
 private let SCE_MARKDOWN_CODEBK = 21
 
-private func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-    Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-}
-
 /// Texto de la línea sin el fin de línea.
 private func lineText(_ editor: ScintillaView, _ line: Int) -> String {
     let start = call(editor, SCI_POSITIONFROMLINE, line)

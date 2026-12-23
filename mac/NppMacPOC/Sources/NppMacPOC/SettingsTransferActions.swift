@@ -54,8 +54,7 @@ enum SettingsTransferActions {
         let confirm = NSAlert()
         confirm.messageText = L("¿Importar ajustes?")
         confirm.informativeText = L("Se reemplazarán \(imported.preferences.count) ajustes, y los fragmentos y macros si el archivo los trae. Antes se guarda un respaldo del estado actual.")
-        confirm.addButton(withTitle: L("Importar"))
-        confirm.addButton(withTitle: L("Cancelar"))
+        confirm.addButtons(confirm: L("Importar"))
         guard confirm.runModal() == .alertFirstButtonReturn else { return }
 
         let backupURL = appDataDirectory().appendingPathComponent(backupFileName)
@@ -88,8 +87,7 @@ enum SettingsTransferActions {
         summary.informativeText = detail
         let needsRestart = preferences.language != launchLanguage
         if needsRestart {
-            summary.addButton(withTitle: L("Reiniciar ahora"))
-            summary.addButton(withTitle: L("Más tarde"))
+            summary.addButtons(confirm: L("Reiniciar ahora"), cancel: L("Más tarde"))
         } else {
             summary.addButton(withTitle: L("OK"))
         }

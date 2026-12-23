@@ -42,11 +42,9 @@ func appleLanguagesValue(for language: AppLanguage) -> [String]? {
 /// (cambios sin guardar) o diferir, y entonces no debe abrirse una segunda instancia.
 func relaunchApp() {
     let path = Bundle.main.bundlePath
-    var token: NSObjectProtocol?
-    token = NotificationCenter.default.addObserver(
+    let token = NotificationCenter.default.addObserver(
         forName: NSApplication.willTerminateNotification, object: nil, queue: nil
     ) { _ in
-        if let token { NotificationCenter.default.removeObserver(token) }
         // La instancia nueva leería respaldos a medio escribir si la cola de fondo sigue activa.
         SessionBackup.drain()
         let process = Process()
@@ -57,5 +55,5 @@ func relaunchApp() {
     NSApp.terminate(nil)
     // Si la terminación procede, terminate no regresa. Si regresa, el usuario canceló
     // (AppDelegate solo responde .terminateNow/.terminateCancel): se retira el observador.
-    if let token { NotificationCenter.default.removeObserver(token) }
+    NotificationCenter.default.removeObserver(token)
 }

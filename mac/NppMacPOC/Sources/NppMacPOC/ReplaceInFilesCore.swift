@@ -73,6 +73,7 @@ enum RecountOutcome: Equatable {
 func recountPlan(_ plan: ReplacePlan, open: (UUID) -> (url: URL, outcome: RecountOutcome)?,
                  closed: (URL) -> RecountOutcome) -> ReplacePlan {
     var result = ReplacePlan()
+    result.omitted = plan.omitted
     for (id, _) in plan.openDocs {
         guard let entry = open(id) else { continue }
         switch entry.outcome {
@@ -118,6 +119,7 @@ func buildReplacePlan(_ candidates: [ReplaceCandidate], openDocument: (URL) -> U
         case .file(let url, let stamp):
             if let id = openDocument(url) { addOpen(id, candidate.count) }
             else if let stamp { plan.closedFiles.append((url, candidate.count, stamp)) }
+            else { plan.omitted.append((url, .writeFailed(L("No se pudo leer el archivo")))) }
         }
     }
     return plan

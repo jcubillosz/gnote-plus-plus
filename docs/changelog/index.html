@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GNote++ release notes — what's new in each version</title>
-<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.7.0.">
+<meta name="description" content="Release notes for GNote++, the free Markdown and code editor for macOS: what changed in each version, from 1.0 to 1.8.0.">
 <link rel="canonical" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="en" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="es" href="https://jcubillosz.github.io/gnote-plus-plus/es/changelog/">
@@ -34,7 +34,7 @@
     </div>
     <div class="page-head">
       <h1>What's new</h1>
-      <p class="lede">Every GNote++ release, newest first. The current version is 1.7.0.</p>
+      <p class="lede">Every GNote++ release, newest first. The current version is 1.8.0.</p>
       <div class="actions">
         <a class="button button-primary" href="https://github.com/jcubillosz/gnote-plus-plus/releases/latest">Download for Mac</a>
       </div>
@@ -43,6 +43,23 @@
 </header>
 
 <main class="wrap changelog">
+  <article class="release" id="v1-8-0">
+    <h2><a href="#v1-8-0">1.8.0</a></h2>
+    <p class="release-date"><time datetime="2026-12-23">2026-12-23</time></p>
+    <ul>
+      <li><strong>Security:</strong> opening a folder or file from a maliciously prepared git repository can no longer run programs through its submodules or through the download of missing objects. In the file tree, a submodule is marked as modified when it points to another commit, no longer for loose changes inside it.</li>
+      <li><strong>Security:</strong> the Markdown preview only opens links and toggles tasks when you click; a document can no longer open the browser on its own.</li>
+      <li><strong>Replace All:</strong> replacing with nothing no longer leaves adjacent matches behind; patterns that can match nothing (<code>.*</code>, <code>x*</code>) no longer flood the document with copies, and the 100,000 replacement limit is gone.</li>
+      <li><strong>Faster with large folders:</strong> the file tree no longer re-reads the disk while you edit, changes inside <code>node_modules</code>, <code>.build</code> and similar folders no longer query git or re-index the project, and the Quick Open (⌘T) index is built only when you first use it.</li>
+      <li><strong>Find:</strong> an invalid regular expression is reported as such instead of showing "No results", and Mark All no longer has a limit. Find in Files uses the unsaved text of every open tab, not just the active one.</li>
+      <li><strong>UTF-16:</strong> files keep their byte order when saved, and files converted to UTF-16 open correctly again.</li>
+      <li><strong>Mermaid 11.17:</strong> diagrams with line breaks (<code>&lt;br/&gt;</code>) in their text no longer show as a broken image, and one that never finishes or crashes the engine no longer blocks the others. The new version also fixes several security advisories.</li>
+      <li><strong>Safer dialogs:</strong> Escape always cancels, and Enter no longer confirms actions that lose changes or can't be undone.</li>
+      <li><strong>Continuous backup:</strong> if it can't write, it tells you and tries again.</li>
+      <li><strong>Open With:</strong> Finder offers GNote++ for HTML, CSS, TOML, TypeScript and other code extensions.</li>
+      <li><strong>Other fixes:</strong> the <code>.editorconfig</code> line ending is kept after an external reload; Replace in Files lists the files it couldn't read; <code>rustfmt</code> asks for folder trust when the project defines its own toolchain.</li>
+    </ul>
+  </article>
   <article class="release" id="v1-7-0">
     <h2><a href="#v1-7-0">1.7.0</a></h2>
     <p class="release-date"><time datetime="2026-12-01">2026-12-01</time></p>

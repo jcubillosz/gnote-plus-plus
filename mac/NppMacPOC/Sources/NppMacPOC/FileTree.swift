@@ -1,7 +1,6 @@
 import Foundation
 
-/// Un nodo del árbol de archivos. `children` se calcula bajo demanda (SwiftUI's OutlineGroup
-/// solo lo pide cuando el nodo se expande/renderiza), no se escanea todo el árbol de una.
+/// Un nodo del árbol de archivos.
 struct FileNode: Identifiable {
     let url: URL
     let isDirectory: Bool
@@ -9,8 +8,9 @@ struct FileNode: Identifiable {
     var id: URL { url }
     var name: String { url.lastPathComponent }
 
-    var children: [FileNode]? {
-        guard isDirectory else { return nil }
+    /// Lee el disco: el árbol usa `FileTreeViewModel.children(of:)`, que lo guarda.
+    func readChildren() -> [FileNode] {
+        guard isDirectory else { return [] }
         let items = (try? FileManager.default.contentsOfDirectory(
             at: url,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -23,6 +23,36 @@ struct FileNode: Identifiable {
                 return FileNode(url: child, isDirectory: isDir)
             }
     }
+}
+
+/// Qué hay que actualizar tras un evento de disco.
+struct TreeChangeEffect: OptionSet {
+    let rawValue: Int
+    static let listing = TreeChangeEffect(rawValue: 1)
+    static let index = TreeChangeEffect(rawValue: 2)
+    static let git = TreeChangeEffect(rawValue: 4)
+    static let all: TreeChangeEffect = [.listing, .index, .git]
+}
+
+/// `paths`: carpetas donde hubo cambios (FSEvents), canónicas como `root`. Un build o un `npm
+/// install` generan miles de eventos en carpetas que ni git ni el índice miran.
+func treeChangeEffect(paths: [String], root: String) -> TreeChangeEffect {
+    var effect: TreeChangeEffect = []
+    for path in paths {
+        // Un ancestro de la raíz: FSEvents perdió el detalle y pudo cambiar cualquier cosa.
+        guard isPath(path, inside: root) else { return .all }
+        let components = path.dropFirst(root.count).split(separator: "/")
+        if components.contains(".git") {
+            effect.insert(.git)
+        } else if components.contains(where: { FindInFilesViewModel.skippedFolders.contains(String($0)) }) {
+            if !components.contains(where: { $0.hasPrefix(".") }) { effect.insert(.listing) }
+        } else if components.contains(where: { $0.hasPrefix(".") }) {
+            effect.insert(.git) // oculta: ni el árbol ni el índice la muestran, pero git la sigue
+        } else {
+            return .all
+        }
+    }
+    return effect
 }
 
 final class FileTreeViewModel: ObservableObject {
@@ -46,25 +76,39 @@ final class FileTreeViewModel: ObservableObject {
         didSet { if fileIndex !== oldValue, let root { fileIndex?.reindex(root: root.url) } }
     }
 
+    /// Listado por carpeta desde el último cambio en disco. Sin esto cada re-render del panel (pasar
+    /// el mouse, tipear en un campo) releía todas las carpetas desplegadas en el hilo principal.
+    private var childrenCache: [URL: [FileNode]] = [:]
+
     func openFolder(_ url: URL) {
+        childrenCache = [:]
         root = FileNode(url: url, isDirectory: true)
         fileIndex?.reindex(root: url)
         watcher?.stop()
         gitStatus.setFolder(url)
+        let rootPath = canonicalFilePath(url)
         // `[weak self]` porque el watcher vive en una CFRunLoop/dispatch queue, no atado
         // al ciclo de vida normal de SwiftUI — sin esto, un refresh tardío podría llegar
         // después de que el view model ya no exista.
-        watcher = DirectoryWatcher(url: url) { [weak self] in
-            self?.refresh()
-            // El watcher no informa rutas: cualquier evento (incluido .git/) refresca con debounce.
-            self?.gitStatus.scheduleRefresh()
-            self?.fileIndex?.reindex(root: url, debounced: true)
+        watcher = DirectoryWatcher(url: url) { [weak self] paths in
+            guard let self else { return }
+            let effect = treeChangeEffect(paths: paths.map { canonicalFilePath(path: $0) }, root: rootPath)
+            if effect.contains(.listing) { self.refresh() }
+            if effect.contains(.git) { self.gitStatus.scheduleRefresh() }
+            if effect.contains(.index) { self.fileIndex?.reindex(root: url, debounced: true) }
         }
     }
 
-    /// `FileNode.children` relee el disco en cada acceso (ver comentario arriba), así que
-    /// alcanza con forzar un re-render — no hay estado que recalcular acá.
+    func children(of node: FileNode) -> [FileNode] {
+        if let cached = childrenCache[node.url] { return cached }
+        let children = node.readChildren()
+        childrenCache[node.url] = children
+        return children
+    }
+
+    /// Vuelve a leer del disco lo que se muestre.
     func refresh() {
+        childrenCache = [:]
         objectWillChange.send()
     }
 

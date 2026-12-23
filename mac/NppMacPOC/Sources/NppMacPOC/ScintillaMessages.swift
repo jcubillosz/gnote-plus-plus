@@ -39,8 +39,6 @@ let SCI_SETMARGINTYPEN: UInt32 = 2240
 let SCI_SETMARGINWIDTHN: UInt32 = 2242
 let SCI_SETWRAPMODE: UInt32 = 2268
 let SCI_GETWRAPMODE: UInt32 = 2269
-let SCI_HIDELINES: UInt32 = 2227
-let SCI_WRAPCOUNT: UInt32 = 2235
 let SCI_APPENDTEXT: UInt32 = 2282
 let SCI_SETDOCPOINTER: UInt32 = 2358
 let SCI_CREATEDOCUMENT: UInt32 = 2375
@@ -169,6 +167,12 @@ func setStyle(_ editor: ScintillaView, _ style: Int, fore: sptr_t, back: sptr_t?
     }
 }
 
+/// `ScintillaView.directCall` con enteros, sin las conversiones de cada mensaje.
+@discardableResult
+func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
+    Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
+}
+
 /// Reemplaza el texto completo del documento actualmente adjunto al editor y re-colorea.
 ///
 /// Usa SCI_CLEARALL + SCI_APPENDTEXT en vez de SCI_SETTEXT porque SETTEXT
@@ -252,6 +256,10 @@ let SCI_SETTARGETRANGE: UInt32 = 2686
 let SCI_GETLINEENDPOSITION: UInt32 = 2136
 let SCI_POSITIONBEFORE: UInt32 = 2417
 let SCI_POSITIONAFTER: UInt32 = 2418
+let SCI_GETTAG: UInt32 = 2616
+let SCI_SETSTATUS: UInt32 = 2382
+let SCI_GETSTATUS: UInt32 = 2383
+let SC_STATUS_WARN_REGEX = 1001
 
 // Smart highlight (SmartHighlight.swift).
 let SCI_WORDSTARTPOSITION: UInt32 = 2266
@@ -459,7 +467,6 @@ let SCI_MARGINSETTEXT: UInt32 = 2530
 let SCI_MARGINSETSTYLE: UInt32 = 2532
 let SCI_MARGINTEXTCLEARALL: UInt32 = 2536
 let SC_MARK_BACKGROUND: Int = 22
-let SCI_SETMARGINBACKN: UInt32 = 2250
 let SCI_TEXTWIDTH: UInt32 = 2276
 
 // Anotaciones al final de línea (blame en línea, GitBlame.swift). El texto vive en el documento;

@@ -1,13 +1,13 @@
 import Foundation
 
 /// Observa una carpeta (y sus subcarpetas) en disco con FSEvents y llama a `onChange`
-/// en el hilo principal cuando algo cambia. Usado por `FileTreeViewModel` para refrescar
+/// en el hilo principal con las carpetas donde algo cambió. Usado por `FileTreeViewModel` para refrescar
 /// el árbol automáticamente cuando se crean/borran archivos desde Finder u otra app.
 final class DirectoryWatcher {
     private var stream: FSEventStreamRef?
-    private let onChange: () -> Void
+    private let onChange: ([String]) -> Void
 
-    init?(url: URL, onChange: @escaping () -> Void) {
+    init?(url: URL, onChange: @escaping ([String]) -> Void) {
         self.onChange = onChange
 
         let path = url.path as CFString
@@ -26,12 +26,14 @@ final class DirectoryWatcher {
 
         guard let stream = FSEventStreamCreate(
             kCFAllocatorDefault,
-            { (_, contextInfo, _, _, _, _) in
+            { (_, contextInfo, _, eventPaths, _, _) in
                 guard let contextInfo else { return }
                 let watcher = Unmanaged<DirectoryWatcher>.fromOpaque(contextInfo).takeUnretainedValue()
                 // Los eventos llegan en la cola donde se agendó el stream (.main, ver abajo),
                 // así que no hace falta un dispatch extra a main aquí.
-                watcher.onChange()
+                // Con kFSEventStreamCreateFlagUseCFTypes, eventPaths es un CFArray de CFString.
+                let paths = Unmanaged<CFArray>.fromOpaque(eventPaths).takeUnretainedValue() as? [String] ?? []
+                watcher.onChange(paths)
             },
             &context,
             pathsToWatch,

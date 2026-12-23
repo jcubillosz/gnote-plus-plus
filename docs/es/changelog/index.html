@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Novedades de GNote++ — historial de versiones</title>
-<meta name="description" content="Historial de versiones de GNote++, el editor de Markdown y código, gratuito, de código abierto para macOS: qué cambió en cada versión, de la 1.0 a la 1.7.0.">
+<meta name="description" content="Historial de versiones de GNote++, el editor de Markdown y código, gratuito, de código abierto para macOS: qué cambió en cada versión, de la 1.0 a la 1.8.0.">
 <link rel="canonical" href="https://jcubillosz.github.io/gnote-plus-plus/es/changelog/">
 <link rel="alternate" hreflang="en" href="https://jcubillosz.github.io/gnote-plus-plus/changelog/">
 <link rel="alternate" hreflang="es" href="https://jcubillosz.github.io/gnote-plus-plus/es/changelog/">
@@ -34,7 +34,7 @@
     </div>
     <div class="page-head">
       <h1>Novedades</h1>
-      <p class="lede">Todas las versiones de GNote++, de la más nueva a la más antigua. La versión actual es la 1.7.0.</p>
+      <p class="lede">Todas las versiones de GNote++, de la más nueva a la más antigua. La versión actual es la 1.8.0.</p>
       <div class="actions">
         <a class="button button-primary" href="https://github.com/jcubillosz/gnote-plus-plus/releases/latest">Descargar para Mac</a>
       </div>
@@ -43,6 +43,23 @@
 </header>
 
 <main class="wrap changelog">
+  <article class="release" id="v1-8-0">
+    <h2><a href="#v1-8-0">1.8.0</a></h2>
+    <p class="release-date"><time datetime="2026-12-23">2026-12-23</time></p>
+    <ul>
+      <li><strong>Seguridad:</strong> abrir una carpeta o un archivo de un repositorio git preparado con mala intención ya no puede ejecutar programas a través de sus submódulos ni de la descarga de objetos faltantes. En el árbol, un submódulo se marca como modificado cuando apunta a otro commit, ya no por cambios sueltos dentro de él.</li>
+      <li><strong>Seguridad:</strong> la vista previa de Markdown solo abre enlaces y marca tareas cuando haces clic; un documento ya no puede abrir el navegador por su cuenta.</li>
+      <li><strong>Reemplazar todos:</strong> al reemplazar por vacío ya no quedan coincidencias contiguas sin borrar; patrones que pueden coincidir con nada (<code>.*</code>, <code>x*</code>) ya no llenan el documento de copias, y desaparece el límite de 100 000 reemplazos.</li>
+      <li><strong>Más rápido con carpetas grandes:</strong> el árbol de archivos ya no vuelve a leer el disco mientras editas, los cambios dentro de <code>node_modules</code>, <code>.build</code> y carpetas similares ya no vuelven a consultar git ni a indexar el proyecto, y el índice de Abrir rápido (⌘T) se arma recién cuando lo usas.</li>
+      <li><strong>Buscar:</strong> una expresión regular no válida se avisa como tal en vez de mostrar "Sin resultados", y Marcar todo ya no tiene límite. Buscar en archivos usa el texto sin guardar de todas las pestañas abiertas, no solo de la activa.</li>
+      <li><strong>UTF-16:</strong> los archivos conservan su orden de bytes al guardar, y los convertidos a UTF-16 se vuelven a abrir correctamente.</li>
+      <li><strong>Mermaid 11.17:</strong> los diagramas con saltos de línea (<code>&lt;br/&gt;</code>) en sus textos ya no se ven como una imagen rota, y uno que no termina o hace fallar al motor ya no bloquea a los demás. La versión nueva corrige además varios avisos de seguridad.</li>
+      <li><strong>Diálogos más seguros:</strong> Escape siempre cancela, y Enter ya no confirma las acciones que pierden cambios o no se pueden deshacer.</li>
+      <li><strong>Respaldo continuo:</strong> si no se puede escribir, avisa y lo vuelve a intentar.</li>
+      <li><strong>Abrir con:</strong> Finder ofrece GNote++ para HTML, CSS, TOML, TypeScript y otras extensiones de código.</li>
+      <li><strong>Otras correcciones:</strong> se respeta el fin de línea de <code>.editorconfig</code> tras una recarga externa; Reemplazar en archivos lista los archivos que no pudo leer; <code>rustfmt</code> pide confianza de carpeta si el proyecto define su propio toolchain.</li>
+    </ul>
+  </article>
   <article class="release" id="v1-7-0">
     <h2><a href="#v1-7-0">1.7.0</a></h2>
     <p class="release-date"><time datetime="2026-12-01">2026-12-01</time></p>

@@ -2,6 +2,9 @@ import XCTest
 import Scintilla
 @testable import NppMacPOC
 
+private let SCI_HIDELINES: UInt32 = 2227
+private let SCI_WRAPCOUNT: UInt32 = 2235
+
 /// Bug "al abrir un archivo desde el árbol no se ve el contenido": el scroll horizontal es de la
 /// vista y SCI_SETDOCPOINTER no lo reinicia (ver restoredScroll en Document.swift).
 final class ViewStateScrollTests: XCTestCase {

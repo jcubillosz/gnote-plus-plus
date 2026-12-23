@@ -29,6 +29,11 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     private var isReady = false
     private var isRendering = false
     private var counter = 0
+    /// Clave del diagrama en curso; nil cuando ya se resolvió (dibujado, error o corte por tiempo).
+    private var currentKey: String?
+    private var idleWaiters: [() -> Void] = []
+    /// Un diagrama que no termina bloquearía a todos los que siguen.
+    var timeout: TimeInterval = 10
 
     /// Sin espacios ni saltos finales: la preview entrega el código como lo da cmark (con
     /// "\n" final) y la exportación como sale del editor (sin él). Con claves distintas el
@@ -68,7 +73,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     func enqueue(_ source: String, dark: Bool) {
         let key = key(source, dark)
         guard cache[key] == nil, source.utf8.count <= Self.sourceByteLimit,
-              !queue.contains(where: { $0.key == key }) else { return }
+              key != currentKey, !queue.contains(where: { $0.key == key }) else { return }
         // Cada tecla dentro de un diagrama es una variante nueva: sin tope el caché crecería
         // con toda la historia de edición.
         if cache.count > 200 { cache.removeAll() }
@@ -76,12 +81,47 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
         startIfNeeded()
     }
 
+    /// Corre `action` cuando no queda nada por dibujar (al instante si ya es así).
+    func whenIdle(_ action: @escaping () -> Void) {
+        if queue.isEmpty, !isRendering { action() } else { idleWaiters.append(action) }
+    }
+
+    private func becomeIdle() {
+        isRendering = false
+        NotificationCenter.default.post(name: Self.didRenderNotification, object: nil)
+        let waiting = idleWaiters
+        idleWaiters = []
+        waiting.forEach { $0() }
+    }
+
+    /// Cierra el diagrama número `id`. false si ya se había resuelto (respuesta tardía de uno cortado).
+    private func finish(_ id: Int, _ entry: Entry) -> Bool {
+        guard id == counter, let key = currentKey else { return false }
+        currentKey = nil
+        store(entry, for: key)
+        return true
+    }
+
+    /// Descarta el WebView (colgado o con el proceso muerto) y sigue con el resto en uno nuevo.
+    private func restart() {
+        webView?.navigationDelegate = nil
+        webView = nil
+        isReady = false
+        isRendering = false
+        if queue.isEmpty { becomeIdle() } else { startIfNeeded() }
+    }
+
+    private func failQueue(_ message: String) {
+        for item in queue { store(.failed(message), for: item.key) }
+        queue.removeAll()
+        becomeIdle()
+    }
+
     private func startIfNeeded() {
         if webView == nil {
             guard let url = Bundle.appResources.url(forResource: "mermaid.min", withExtension: "js", subdirectory: "mermaid"),
                   let script = try? String(contentsOf: url, encoding: .utf8) else {
-                for item in queue { store(.failed(L("No se encontró mermaid.min.js")), for: item.key) }
-                queue.removeAll()
+                failQueue(L("No se encontró mermaid.min.js"))
                 return
             }
             let config = WKWebViewConfiguration()
@@ -107,18 +147,25 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
 
     private func renderNext() {
         guard let webView, !queue.isEmpty else {
-            isRendering = false
-            NotificationCenter.default.post(name: Self.didRenderNotification, object: nil)
+            becomeIdle()
             return
         }
         isRendering = true
         let item = queue.removeFirst()
         counter += 1
+        currentKey = item.key
+        let id = counter
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+            guard let self, self.finish(id, .failed(L("El diagrama tardó demasiado en dibujarse."))) else { return }
+            self.restart()
+        }
+        // Mermaid devuelve HTML (`<br>` sin cerrar, `&nbsp;`) y un <img> exige XML: se vería una imagen rota.
         let js = """
         mermaid.initialize({startOnLoad: false, securityLevel: 'strict', theme: theme,
                             flowchart: {htmlLabels: false}, fontFamily: '-apple-system, Helvetica, sans-serif'});
         const result = await mermaid.render(id, source);
-        return result.svg;
+        const svg = new DOMParser().parseFromString(result.svg, 'text/html').querySelector('svg');
+        return svg ? new XMLSerializer().serializeToString(svg) : result.svg;
         """
         webView.callAsyncJavaScript(
             js,
@@ -127,19 +174,20 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
             in: .page
         ) { [weak self] result in
             guard let self else { return }
+            let entry: Entry
             switch result {
             case .success(let value):
                 if let svg = value as? String, !svg.isEmpty {
-                    self.store(.svg(Self.postProcess(svg, dark: item.dark)), for: item.key)
+                    entry = .svg(Self.postProcess(svg, dark: item.dark))
                 } else {
-                    self.store(.failed(L("Mermaid no devolvió un diagrama")), for: item.key)
+                    entry = .failed(L("Mermaid no devolvió un diagrama"))
                 }
             case .failure(let error):
                 let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
                     ?? error.localizedDescription
-                self.store(.failed(message), for: item.key)
+                entry = .failed(message)
             }
-            self.renderNext()
+            if self.finish(id, entry) { self.renderNext() }
         }
     }
 
@@ -157,8 +205,9 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
         // section-type-0") y el CSS de mermaid le pone el mismo fill: quedaba invisible
         // (las secciones del diagrama de recorrido). Color explícito en el style inline.
         let readable = withoutSwitchHTML.replacingOccurrences(
-            of: "<switch><text style=\"",
-            with: "<switch><text style=\"fill: \(dark ? "#e6edf3" : "#1f2328"); "
+            of: #"(<switch><text\b[^>]*?\bstyle=")"#,
+            with: "$1fill: \(dark ? "#e6edf3" : "#1f2328"); ",
+            options: .regularExpression
         )
         return naturalSize(readable)
     }
@@ -196,10 +245,17 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // El proceso de contenido murió (memoria, crash de mermaid): se recrea a demanda.
-        self.webView = nil
-        isReady = false
-        isRendering = false
+        // El proceso de contenido murió (memoria, crash de mermaid).
+        guard webView === self.webView else { return }
+        let message = L("El diagrama hizo fallar a Mermaid.")
+        if finish(counter, .failed(message)) {
+            restart()
+        } else {
+            // Murió sin llegar a dibujar: reintentar la carga podría repetirse sin fin.
+            self.webView = nil
+            isReady = false
+            failQueue(message)
+        }
     }
 }
 
@@ -207,9 +263,6 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
 /// muestra el código mientras tanto).
 @MainActor
 func mermaidDiagramHTML(source: String, dark: Bool, attributes: String) -> String? {
-    // También en el otro tema, en segundo plano: exportar/imprimir usa siempre el claro, y
-    // si solo se dibujara el de la preview (oscuro) el PDF saldría con el código.
-    MermaidRenderer.shared.enqueue(source, dark: !dark)
     switch MermaidRenderer.shared.cached(source, dark: dark) {
     case .svg(let svg):
         let data = Data(svg.utf8).base64EncodedString()

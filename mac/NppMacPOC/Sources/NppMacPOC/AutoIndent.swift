@@ -106,10 +106,6 @@ enum IndentRules {
 // MARK: - Scintilla
 
 enum AutoIndent {
-    private static func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
-
     private static func lineText(_ editor: ScintillaView, _ line: Int) -> String {
         let start = call(editor, SCI_POSITIONFROMLINE, line)
         let end = call(editor, SCI_GETLINEENDPOSITION, line)

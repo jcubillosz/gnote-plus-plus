@@ -36,6 +36,8 @@ final class MarkdownPreviewViewModel: NSObject, ObservableObject {
     var onJumpToSourceLine: ((Int) -> Void)?
     /// Clic en una casilla de tarea de la preview: línea del fuente (1-based) a marcar.
     var onToggleTask: ((Int) -> Void)?
+    /// Abre un enlace externo. Variable para que los tests no lancen el navegador.
+    var openExternal: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     /// Creado una sola vez acá, no en el NSViewRepresentable: SwiftUI recrea structs
     /// a cada render, y un WebView nuevo por render sería un proceso de contenido
@@ -276,7 +278,7 @@ extension MarkdownPreviewViewModel: WKNavigationDelegate {
 
     /// La preview nunca navega: solo permite la carga del propio documento generado.
     /// Cualquier otro esquema (http/https/mailto de un link del Markdown) se cancela
-    /// y se abre en la app externa correspondiente.
+    /// y, si vino de un clic, se abre en la app externa correspondiente.
     func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
@@ -291,6 +293,9 @@ extension MarkdownPreviewViewModel: WKNavigationDelegate {
             return
         }
         decisionHandler(.cancel)
+        // Solo clics: un `<meta http-equiv="refresh">` del Markdown navega sin JavaScript y sin que
+        // nadie toque nada, y se repetiría en cada re-render (cada pausa al tipear).
+        guard navigationAction.navigationType == .linkActivated else { return }
         if url.scheme == markdownTaskScheme {
             if let line = Int(url.absoluteString.dropFirst(markdownTaskScheme.count + 1)) {
                 onToggleTask?(line)
@@ -298,7 +303,7 @@ extension MarkdownPreviewViewModel: WKNavigationDelegate {
             return
         }
         if url.scheme == "http" || url.scheme == "https" || url.scheme == "mailto" {
-            NSWorkspace.shared.open(url)
+            openExternal(url)
         }
     }
 }

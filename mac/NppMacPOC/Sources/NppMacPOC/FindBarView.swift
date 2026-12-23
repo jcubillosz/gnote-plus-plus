@@ -42,8 +42,8 @@ struct FindBarView: View {
                     .help(L("Solo palabras completas"))
                     .onChange(of: find.wholeWord) { _ in scheduleHighlight() }
 
-                Text(find.statusMessage ?? (!find.autoHighlightEnabled && !find.findText.isEmpty ? "" : find.matchCount == 0 && !find.findText.isEmpty ? L("Sin resultados") : "\(find.currentMatchIndex)/\(find.matchCount)"))
-                    .help(!find.autoHighlightEnabled ? L("Archivo grande: sin conteo automático de coincidencias") : "")
+                Text(statusText)
+                    .help(statusHelp)
                     .foregroundStyle(palette.secondaryTextStyle)
                     .font(.system(size: 11))
                     .lineLimit(1)
@@ -106,6 +106,27 @@ struct FindBarView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .onAppear { findFieldFocused = true }
         .onExitCommand { closeBar() }
+    }
+
+    private var statusText: String {
+        if let message = find.statusMessage { return message }
+        guard !find.findText.isEmpty else { return "0/0" }
+        switch find.regexProblem {
+        case .invalid: return L("Regex no válida")
+        case .unsupported: return L("Regex no admitida")
+        case nil: break
+        }
+        if !find.autoHighlightEnabled { return "" }
+        if find.matchCount == 0 { return L("Sin resultados") }
+        return "\(find.currentMatchIndex)/\(find.matchCount)" + (find.matchCountIsPartial ? "+" : "")
+    }
+
+    private var statusHelp: String {
+        switch find.regexProblem {
+        case .invalid: return L("Expresión regular no válida")
+        case .unsupported: return L("Esta barra no admite lookbehind ni grupos con nombre. Buscar en archivos sí.")
+        case nil: return find.autoHighlightEnabled ? "" : L("Archivo grande: sin conteo automático de coincidencias")
+        }
     }
 
     private func scheduleHighlight() {

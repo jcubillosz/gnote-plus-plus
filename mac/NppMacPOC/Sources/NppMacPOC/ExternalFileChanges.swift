@@ -108,8 +108,9 @@ extension TabsViewModel {
         document.encoding = file.encoding
         document.encodingName = file.encodingName
         document.encodingNote = file.note
+        document.writesUTF16BOM = true
         document.eol = file.eol
-        _ = ScintillaView.directCall(editor, message: SCI_SETEOLMODE, wParam: uptr_t(file.eol.rawValue), lParam: 0)
+        _ = ScintillaView.directCall(editor, message: SCI_SETEOLMODE, wParam: uptr_t(editorConfigEOLMode(for: document).rawValue), lParam: 0)
         loadText(editor, file.text)
         _ = ScintillaView.directCall(editor, message: SCI_EMPTYUNDOBUFFER, wParam: 0, lParam: 0)
         if !document.isLargeFile { resetChangeHistory(editor) }
@@ -129,13 +130,12 @@ extension TabsViewModel {
     }
 
     /// Alerta de dos botones con textos propios (confirmDiscard dice "Descartar", que no
-    /// corresponde para sobrescribir o recargar).
+    /// corresponde para sobrescribir o recargar). Confirmar siempre pierde trabajo de alguien.
     func confirmAction(message: String, detail: String, confirmTitle: String, cancelTitle: String = L("Cancelar")) -> Bool {
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = detail
-        alert.addButton(withTitle: confirmTitle)
-        alert.addButton(withTitle: cancelTitle)
+        alert.addButtons(confirm: confirmTitle, cancel: cancelTitle, destructive: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
 }

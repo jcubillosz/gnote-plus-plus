@@ -35,7 +35,6 @@ final class EditorPreferences: ObservableObject {
     /// Barra de líneas modificadas/guardadas (EditorExtras.swift). El historial se registra
     /// siempre; esto solo muestra u oculta el margen.
     @Published var showChangeHistory: Bool { didSet { store(showChangeHistory, "editor.showChangeHistory") } }
-    /// Margen de cambios respecto de HEAD (GitGutter.swift).
     @Published var language: AppLanguage { didSet { store(language.rawValue, "app.language") } }
     @Published var appearanceMode: AppearanceMode { didSet { store(appearanceMode.rawValue, "appearance.mode") } }
     @Published var lightThemeID: String { didSet { store(lightThemeID, "theme.light") } }
@@ -43,6 +42,7 @@ final class EditorPreferences: ObservableObject {
     @Published var iconSet: IconSet { didSet { store(iconSet.rawValue, "appearance.iconSet") } }
     /// Pestañas, sidebar y barras con los colores del tema del editor (ChromePalette.swift).
     @Published var themedChrome: Bool { didSet { store(themedChrome, "appearance.themedChrome") } }
+    /// Margen de cambios respecto de HEAD (GitGutter.swift).
     @Published var showGitGutter: Bool { didSet { store(showGitGutter, "git.showGutter") } }
     @Published var snippetsEnabled: Bool { didSet { store(snippetsEnabled, "snippets.enabled") } }
     /// Encabezado fijo del símbolo actual sobre el editor (StickyHeader.swift).
@@ -61,45 +61,49 @@ final class EditorPreferences: ObservableObject {
         UserDefaults.standard.set(value, forKey: key)
     }
 
+    /// Valor guardado o el de `exportableSettingDefaults`, único lugar donde están los defaults.
+    /// `object(forKey:)` y no `bool/integer(forKey:)`: esos dan 0/false cuando la clave no existe.
+    private static func stored<T>(_ key: String) -> T {
+        UserDefaults.standard.object(forKey: key) as? T ?? exportableSettingDefaults[key] as! T
+    }
+
     init() {
         let defaults = UserDefaults.standard
-        fontName = defaults.string(forKey: "editor.fontName") ?? "Menlo"
-        // `object(forKey:)` y no `double/bool/integer(forKey:)`: esos devuelven 0/false
-        // cuando la clave no existe, lo que pisaría los defaults en el primer arranque.
-        fontSize = (defaults.object(forKey: "editor.fontSize") as? Double) ?? 13
-        useTabs = (defaults.object(forKey: "editor.useTabs") as? Bool) ?? true
-        tabWidth = (defaults.object(forKey: "editor.tabWidth") as? Int) ?? 4
-        largeFileThresholdMB = clampedLargeFileThreshold((defaults.object(forKey: "editor.largeFileThresholdMB") as? Int) ?? 50)
-        wordWrap = (defaults.object(forKey: "editor.wordWrap") as? Bool) ?? false
-        showLineNumbers = (defaults.object(forKey: "editor.showLineNumbers") as? Bool) ?? true
-        showWhitespace = (defaults.object(forKey: "editor.showWhitespace") as? Bool) ?? false
-        highlightCurrentLine = (defaults.object(forKey: "editor.highlightCurrentLine") as? Bool) ?? true
-        showEOL = (defaults.object(forKey: "editor.showEOL") as? Bool) ?? false
-        showIndentGuides = (defaults.object(forKey: "editor.showIndentGuides") as? Bool) ?? true
-        showEdge = (defaults.object(forKey: "editor.showEdge") as? Bool) ?? false
-        edgeColumn = (defaults.object(forKey: "editor.edgeColumn") as? Int) ?? 80
-        showFoldMargin = (defaults.object(forKey: "editor.showFoldMargin") as? Bool) ?? true
-        zoom = (defaults.object(forKey: "editor.zoom") as? Int) ?? 0
-        autoComplete = (defaults.object(forKey: "editor.autoComplete") as? Bool) ?? true
-        showDocumentMap = (defaults.object(forKey: "editor.showDocumentMap") as? Bool) ?? true
-        showBreadcrumbs = (defaults.object(forKey: "editor.showBreadcrumbs") as? Bool) ?? true
-        showChangeHistory = (defaults.object(forKey: "editor.showChangeHistory") as? Bool) ?? true
+        fontName = Self.stored("editor.fontName")
+        fontSize = Self.stored("editor.fontSize")
+        useTabs = Self.stored("editor.useTabs")
+        tabWidth = Self.stored("editor.tabWidth")
+        largeFileThresholdMB = clampedLargeFileThreshold(Self.stored("editor.largeFileThresholdMB"))
+        wordWrap = Self.stored("editor.wordWrap")
+        showLineNumbers = Self.stored("editor.showLineNumbers")
+        showWhitespace = Self.stored("editor.showWhitespace")
+        highlightCurrentLine = Self.stored("editor.highlightCurrentLine")
+        showEOL = Self.stored("editor.showEOL")
+        showIndentGuides = Self.stored("editor.showIndentGuides")
+        showEdge = Self.stored("editor.showEdge")
+        edgeColumn = Self.stored("editor.edgeColumn")
+        showFoldMargin = Self.stored("editor.showFoldMargin")
+        zoom = Self.stored("editor.zoom")
+        autoComplete = Self.stored("editor.autoComplete")
+        showDocumentMap = Self.stored("editor.showDocumentMap")
+        showBreadcrumbs = Self.stored("editor.showBreadcrumbs")
+        showChangeHistory = Self.stored("editor.showChangeHistory")
         language = AppLanguage(rawValue: defaults.string(forKey: "app.language") ?? "") ?? .system
         appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearance.mode") ?? "") ?? .system
         // Un ID guardado de un tema quitado (o de tipo distinto) dejaría el Picker sin selección.
         lightThemeID = defaults.string(forKey: "theme.light").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? nil : $0.id } ?? EditorTheme.defaultLightID
         darkThemeID = defaults.string(forKey: "theme.dark").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? $0.id : nil } ?? EditorTheme.defaultDarkID
         iconSet = IconSet(rawValue: defaults.string(forKey: "appearance.iconSet") ?? "") ?? .gnote
-        themedChrome = (defaults.object(forKey: "appearance.themedChrome") as? Bool) ?? true
-        showGitGutter = (defaults.object(forKey: "git.showGutter") as? Bool) ?? true
-        snippetsEnabled = (defaults.object(forKey: "snippets.enabled") as? Bool) ?? true
-        stickyScroll = (defaults.object(forKey: "view.stickyScroll") as? Bool) ?? false
-        showInlineBlame = (defaults.object(forKey: "git.inlineBlame") as? Bool) ?? false
-        autoCloseBrackets = (defaults.object(forKey: "editor.autoCloseBrackets") as? Bool) ?? true
-        autoIndent = (defaults.object(forKey: "editor.autoIndent") as? Bool) ?? true
-        markdownLargeToolbar = (defaults.object(forKey: "markdown.largeToolbar") as? Bool) ?? false
-        backupEnabled = (defaults.object(forKey: "session.backup") as? Bool) ?? true
-        trimTrailingWhitespaceOnSave = (defaults.object(forKey: "editor.trimOnSave") as? Bool) ?? false
+        themedChrome = Self.stored("appearance.themedChrome")
+        showGitGutter = Self.stored("git.showGutter")
+        snippetsEnabled = Self.stored("snippets.enabled")
+        stickyScroll = Self.stored("view.stickyScroll")
+        showInlineBlame = Self.stored("git.inlineBlame")
+        autoCloseBrackets = Self.stored("editor.autoCloseBrackets")
+        autoIndent = Self.stored("editor.autoIndent")
+        markdownLargeToolbar = Self.stored("markdown.largeToolbar")
+        backupEnabled = Self.stored("session.backup")
+        trimTrailingWhitespaceOnSave = Self.stored("editor.trimOnSave")
     }
 
     /// Relee todas las propiedades de UserDefaults (tras importar ajustes). Asignar dispara los
@@ -107,43 +111,41 @@ final class EditorPreferences: ObservableObject {
     /// las reaplica quien llama con `reapplyPreferencesAndTheme()`.
     func reloadFromDefaults() {
         let defaults = UserDefaults.standard
-        fontName = defaults.string(forKey: "editor.fontName") ?? "Menlo"
-        // `object(forKey:)` y no `double/bool/integer(forKey:)`: esos devuelven 0/false
-        // cuando la clave no existe, lo que pisaría los defaults en el primer arranque.
-        fontSize = (defaults.object(forKey: "editor.fontSize") as? Double) ?? 13
-        useTabs = (defaults.object(forKey: "editor.useTabs") as? Bool) ?? true
-        tabWidth = (defaults.object(forKey: "editor.tabWidth") as? Int) ?? 4
-        largeFileThresholdMB = clampedLargeFileThreshold((defaults.object(forKey: "editor.largeFileThresholdMB") as? Int) ?? 50)
-        wordWrap = (defaults.object(forKey: "editor.wordWrap") as? Bool) ?? false
-        showLineNumbers = (defaults.object(forKey: "editor.showLineNumbers") as? Bool) ?? true
-        showWhitespace = (defaults.object(forKey: "editor.showWhitespace") as? Bool) ?? false
-        highlightCurrentLine = (defaults.object(forKey: "editor.highlightCurrentLine") as? Bool) ?? true
-        showEOL = (defaults.object(forKey: "editor.showEOL") as? Bool) ?? false
-        showIndentGuides = (defaults.object(forKey: "editor.showIndentGuides") as? Bool) ?? true
-        showEdge = (defaults.object(forKey: "editor.showEdge") as? Bool) ?? false
-        edgeColumn = (defaults.object(forKey: "editor.edgeColumn") as? Int) ?? 80
-        showFoldMargin = (defaults.object(forKey: "editor.showFoldMargin") as? Bool) ?? true
-        zoom = (defaults.object(forKey: "editor.zoom") as? Int) ?? 0
-        autoComplete = (defaults.object(forKey: "editor.autoComplete") as? Bool) ?? true
-        showDocumentMap = (defaults.object(forKey: "editor.showDocumentMap") as? Bool) ?? true
-        showBreadcrumbs = (defaults.object(forKey: "editor.showBreadcrumbs") as? Bool) ?? true
-        showChangeHistory = (defaults.object(forKey: "editor.showChangeHistory") as? Bool) ?? true
+        fontName = Self.stored("editor.fontName")
+        fontSize = Self.stored("editor.fontSize")
+        useTabs = Self.stored("editor.useTabs")
+        tabWidth = Self.stored("editor.tabWidth")
+        largeFileThresholdMB = clampedLargeFileThreshold(Self.stored("editor.largeFileThresholdMB"))
+        wordWrap = Self.stored("editor.wordWrap")
+        showLineNumbers = Self.stored("editor.showLineNumbers")
+        showWhitespace = Self.stored("editor.showWhitespace")
+        highlightCurrentLine = Self.stored("editor.highlightCurrentLine")
+        showEOL = Self.stored("editor.showEOL")
+        showIndentGuides = Self.stored("editor.showIndentGuides")
+        showEdge = Self.stored("editor.showEdge")
+        edgeColumn = Self.stored("editor.edgeColumn")
+        showFoldMargin = Self.stored("editor.showFoldMargin")
+        zoom = Self.stored("editor.zoom")
+        autoComplete = Self.stored("editor.autoComplete")
+        showDocumentMap = Self.stored("editor.showDocumentMap")
+        showBreadcrumbs = Self.stored("editor.showBreadcrumbs")
+        showChangeHistory = Self.stored("editor.showChangeHistory")
         language = AppLanguage(rawValue: defaults.string(forKey: "app.language") ?? "") ?? .system
         appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearance.mode") ?? "") ?? .system
         // Un ID guardado de un tema quitado (o de tipo distinto) dejaría el Picker sin selección.
         lightThemeID = defaults.string(forKey: "theme.light").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? nil : $0.id } ?? EditorTheme.defaultLightID
         darkThemeID = defaults.string(forKey: "theme.dark").flatMap { ThemeCatalog.theme(id: $0) }.flatMap { $0.isDark ? $0.id : nil } ?? EditorTheme.defaultDarkID
         iconSet = IconSet(rawValue: defaults.string(forKey: "appearance.iconSet") ?? "") ?? .gnote
-        themedChrome = (defaults.object(forKey: "appearance.themedChrome") as? Bool) ?? true
-        showGitGutter = (defaults.object(forKey: "git.showGutter") as? Bool) ?? true
-        snippetsEnabled = (defaults.object(forKey: "snippets.enabled") as? Bool) ?? true
-        stickyScroll = (defaults.object(forKey: "view.stickyScroll") as? Bool) ?? false
-        showInlineBlame = (defaults.object(forKey: "git.inlineBlame") as? Bool) ?? false
-        autoCloseBrackets = (defaults.object(forKey: "editor.autoCloseBrackets") as? Bool) ?? true
-        autoIndent = (defaults.object(forKey: "editor.autoIndent") as? Bool) ?? true
-        markdownLargeToolbar = (defaults.object(forKey: "markdown.largeToolbar") as? Bool) ?? false
-        backupEnabled = (defaults.object(forKey: "session.backup") as? Bool) ?? true
-        trimTrailingWhitespaceOnSave = (defaults.object(forKey: "editor.trimOnSave") as? Bool) ?? false
+        themedChrome = Self.stored("appearance.themedChrome")
+        showGitGutter = Self.stored("git.showGutter")
+        snippetsEnabled = Self.stored("snippets.enabled")
+        stickyScroll = Self.stored("view.stickyScroll")
+        showInlineBlame = Self.stored("git.inlineBlame")
+        autoCloseBrackets = Self.stored("editor.autoCloseBrackets")
+        autoIndent = Self.stored("editor.autoIndent")
+        markdownLargeToolbar = Self.stored("markdown.largeToolbar")
+        backupEnabled = Self.stored("session.backup")
+        trimTrailingWhitespaceOnSave = Self.stored("editor.trimOnSave")
     }
 
     /// Valores efectivos de las claves exportables propias (Exportar ajustes): `init` no escribe

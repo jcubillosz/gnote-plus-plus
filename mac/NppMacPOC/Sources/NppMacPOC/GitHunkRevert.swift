@@ -20,17 +20,13 @@ final class GitHunkRevertController {
     /// git y un hunk vigente; si no, el clic no hace nada.
     func handleMarginClick(line: Int, editor: ScintillaView, tabs: TabsViewModel) {
         guard let document = tabs.activeDocument,
-              lineHasGitMarker(markerMask: Self.call(editor, SCI_MARKERGET, line)),
+              lineHasGitMarker(markerMask: call(editor, SCI_MARKERGET, line)),
               let hunks = tabs.gitGutter.lastHunks(for: document.id),
               let base = tabs.gitGutter.baseLines(for: document.id),
               let hunk = hunk(containing: line, in: hunks)
         else { return }
         showPopover(hunk: hunk, base: base, document: document, tabs: tabs, editor: editor,
                     anchor: Self.marginRect(line: line, editor: editor))
-    }
-
-    private static func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
     }
 
     /// Rect de la línea dentro del margen git, en coordenadas del ScintillaView. Coordenadas de
@@ -83,37 +79,37 @@ final class GitHunkRevertController {
     /// Una sola acción de deshacer. Si el documento cambió desde el popover (otra pestaña o el
     /// diff quedó viejo), no se toca: el rango ya no correspondería.
     func restore(_ hunk: DiffHunk, base: [Substring], in document: Document, tabs: TabsViewModel, editor: ScintillaView) {
-        let call = { (m: UInt32, w: Int, l: Int) in Self.call(editor, m, w, l) }
-        let lineCount = call(SCI_GETLINECOUNT, 0, 0)
+        let send = { (m: UInt32, w: Int, l: Int) in call(editor, m, w, l) }
+        let lineCount = send(SCI_GETLINECOUNT, 0, 0)
         guard !document.isLocked, document === tabs.activeDocument,
-              call(SCI_GETDOCPOINTER, 0, 0) == document.pointer,
+              send(SCI_GETDOCPOINTER, 0, 0) == document.pointer,
               tabs.gitGutter.lastHunks(for: document.id)?.contains(hunk) == true,
               hunk.newRange.upperBound <= lineCount else {
             NSSound.beep()
             return
         }
-        let eolMode = call(SCI_GETEOLMODE, 0, 0)
+        let eolMode = send(SCI_GETEOLMODE, 0, 0)
         let eol = eolMode == 0 ? "\r\n" : (eolMode == 1 ? "\r" : "\n")
         let span = revertSpan(hunk: hunk, baseCount: base.count)
         let start: Int
         switch span.start {
-        case .lineStart(let line): start = call(SCI_POSITIONFROMLINE, line, 0)
-        case .lineEnd(let line): start = call(SCI_GETLINEENDPOSITION, line, 0)
+        case .lineStart(let line): start = send(SCI_POSITIONFROMLINE, line, 0)
+        case .lineEnd(let line): start = send(SCI_GETLINEENDPOSITION, line, 0)
         }
         let end: Int
         switch span.end {
-        case .lineStart(let line): end = call(SCI_POSITIONFROMLINE, line, 0)
-        case .documentEnd: end = call(SCI_GETLENGTH, 0, 0)
+        case .lineStart(let line): end = send(SCI_POSITIONFROMLINE, line, 0)
+        case .documentEnd: end = send(SCI_GETLENGTH, 0, 0)
         }
         guard start >= 0, end >= start else { NSSound.beep(); return }
         let text = revertedText(base: base, hunk: hunk, eol: eol)
-        _ = call(SCI_BEGINUNDOACTION, 0, 0)
-        _ = call(SCI_SETTARGETRANGE, start, end)
+        _ = send(SCI_BEGINUNDOACTION, 0, 0)
+        _ = send(SCI_SETTARGETRANGE, start, end)
         text.withCString { cstr in
             _ = ScintillaView.directCall(editor, message: SCI_REPLACETARGET, wParam: uptr_t(bitPattern: -1),
                                          lParam: sptr_t(bitPattern: UInt(bitPattern: cstr)))
         }
-        _ = call(SCI_ENDUNDOACTION, 0, 0)
+        _ = send(SCI_ENDUNDOACTION, 0, 0)
         tabs.gitGutter.refreshNow(document: document, editor: editor)
     }
 }

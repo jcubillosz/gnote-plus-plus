@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         // Versión exacta: un salto de Sparkle cambia la firma del framework y los pasos de
         // release (scripts/release_notarize.sh), así que se actualiza a mano.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
     ],
     targets: [
         .target(

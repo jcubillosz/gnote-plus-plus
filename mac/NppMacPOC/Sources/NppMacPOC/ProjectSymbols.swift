@@ -141,17 +141,6 @@ final class ProjectSymbolIndex: ObservableObject {
         }
     }
 
-    /// Rutas relativas modificadas: se descarta su cache y se repasa (el resto sale de la cache).
-    /// Para llamadores que sepan qué cambió; el refresco del watcher ya cubre el caso normal por mtime.
-    func update(changed: [String]) {
-        guard root != nil else { return }
-        let (r, p) = (root, paths)
-        queue.async { [weak self] in
-            for path in changed { self?.cache[path] = nil }
-            DispatchQueue.main.async { self?.reindex(root: r, paths: p) }
-        }
-    }
-
     /// Solo desde `queue`. `npp_lookup_language` relee langs.model.xml en cada llamada.
     private func rule(forExtension ext: String) -> FunctionListRule? {
         let name: String?

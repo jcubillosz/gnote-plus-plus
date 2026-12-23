@@ -18,6 +18,8 @@ final class Document: Identifiable {
     /// otro encoding cambiaría el archivo sin que el usuario lo pida.
     var encoding: String.Encoding
     var encodingName: String
+    /// UTF-16 se guarda con BOM, salvo que el archivo no lo tuviera (releído a mano como UTF-16).
+    var writesUTF16BOM = true
     var encodingNote: String?
     var eol: EOLMode
     var isDirty: Bool = false
@@ -264,8 +266,7 @@ final class TabsViewModel: ObservableObject {
             let alert = NSAlert()
             alert.messageText = L("Este archivo pesa más de 500 MB. Abrirlo puede tardar y usar mucha memoria. ¿Abrirlo de todas formas?")
             alert.informativeText = url.lastPathComponent
-            alert.addButton(withTitle: L("Abrir de todas formas"))
-            alert.addButton(withTitle: L("Cancelar"))
+            alert.addButtons(confirm: L("Abrir de todas formas"))
             if alert.runModal() != .alertFirstButtonReturn { return false }
         }
 
@@ -837,8 +838,7 @@ final class TabsViewModel: ObservableObject {
         alert.messageText = message
         alert.informativeText = detail
         alert.accessoryView = field
-        alert.addButton(withTitle: L("OK"))
-        alert.addButton(withTitle: L("Cancelar"))
+        alert.addButtons(confirm: L("OK"))
         alert.window.initialFirstResponder = field
 
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
@@ -848,8 +848,7 @@ final class TabsViewModel: ObservableObject {
     private func confirmDiscard(message: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = message
-        alert.addButton(withTitle: L("Descartar"))
-        alert.addButton(withTitle: L("Cancelar"))
+        alert.addButtons(confirm: L("Descartar"), destructive: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -945,7 +944,7 @@ final class TabsViewModel: ObservableObject {
         }
         guard let data = try? Data(contentsOf: url) else { return }
         guard let encoding = stringEncoding(named: encodingName) else { return }
-        guard let text = String(data: data, encoding: encoding) else {
+        guard let (text, hasUTF16BOM) = decodeText(data, as: encoding) else {
             presentAlert(
                 L("No se pudo releer \(document.displayName) como \(encodingName)."),
                 detail: L("El contenido del archivo no es válido en esa codificación. El documento quedó como estaba.")
@@ -955,6 +954,7 @@ final class TabsViewModel: ObservableObject {
         document.encoding = encoding
         document.encodingName = encodingName
         document.encodingNote = L("Forzado manualmente desde el menú Codificación.")
+        document.writesUTF16BOM = hasUTF16BOM
         document.eol = detectEOL(text)
         _ = ScintillaView.directCall(editor, message: SCI_SETEOLMODE, wParam: uptr_t(editorConfigEOLMode(for: document).rawValue), lParam: 0)
         // Se invalida en vez de dejar que Scintilla la acote: forzar un encoding puede cambiar

@@ -6,7 +6,13 @@ import Foundation
 enum GitTool {
     static let timeout: TimeInterval = 5
     /// Sin locks opcionales: un `git status` nuestro no debe chocar con un commit del usuario.
-    static let environment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"]
+    ///
+    /// Sin red: en un clon parcial, a git le basta leer un objeto faltante para descargarlo con el
+    /// programa que indique la configuración del repo (`uploadpack`, `core.sshCommand`, helpers).
+    /// GIT_NO_LAZY_FETCH lo evita; los git que no la conocen quedan cortados por
+    /// GIT_ALLOW_PROTOCOL vacío (ningún transporte permitido, y pisa a `protocol.*`).
+    static let environment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
+                              "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""]
 
     /// nil hasta que `resolveExecutable` termina, o si no hay git usable.
     private(set) static var executable: URL?
@@ -107,18 +113,22 @@ enum GitTool {
         case unavailable
     }
 
-    static func headBlob(repo: URL, relativePath: String, completion: @escaping (Data?) -> Void) {
-        lookupHeadBlob(repo: repo, relativePath: relativePath) { result in
-            if case .blob(let data) = result { completion(data) } else { completion(nil) }
-        }
-    }
-
     static func lookupHeadBlob(repo: URL, relativePath: String, completion: @escaping (HeadBlob) -> Void) {
         // --no-textconv: el contenido crudo, no lo que muestre un filtro de diff configurado.
         run(["show", "--no-textconv", "HEAD:\(relativePath)"], cwd: repo) { result in
             switch result {
             case .success(let output)?:
-                completion(output.status == 0 ? .blob(output.stdout) : .notInHead)
+                if output.status == 0 { completion(.blob(output.stdout)); return }
+                // Falla igual si el archivo no está en HEAD o si está pero falta su contenido (clon
+                // parcial). rev-parse resuelve el nombre sin leer el objeto y los distingue sin
+                // depender del idioma del mensaje de error.
+                run(["rev-parse", "--verify", "--quiet", "HEAD:\(relativePath)"], cwd: repo) { result in
+                    if case .success(let output)? = result, output.status != 0 {
+                        completion(.notInHead)
+                    } else {
+                        completion(.unavailable)
+                    }
+                }
             default:
                 completion(.unavailable)
             }
@@ -240,7 +250,10 @@ final class GitStatusModel: ObservableObject {
         GitTool.repoRoot(for: folder) { [weak self] root in
             guard let self, current == self.generation else { return }
             guard let root else { self.apply([:], root: nil); return }
-            GitTool.run(["status", "--porcelain=v1", "-z", "--untracked-files=normal"], cwd: root) { [weak self] result in
+            // --ignore-submodules=dirty: sin esto git entra en cada submódulo y corre los filtros de
+            // SU configuración, que gitSafetyArguments no ve. Un submódulo en otro commit se sigue
+            // informando; uno con archivos modificados dentro, no.
+            GitTool.run(["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"], cwd: root) { [weak self] result in
                 guard let self, current == self.generation else { return }
                 // Si git falla o se cuelga se conserva lo último conocido en vez de borrar los colores.
                 guard case .success(let output)? = result, output.status == 0 else { return }

@@ -64,6 +64,17 @@ extension TabsViewModel {
 
     // MARK: - Guardar
 
+    /// Texto en pantalla de los archivos abiertos con cambios sin guardar: Buscar en archivos busca
+    /// en lo que el usuario ve, no en la versión de disco.
+    func unsavedTexts() -> [URL: String] {
+        syncDirtyFlagOfActiveDocument()
+        var texts: [URL: String] = [:]
+        for document in documents where document.isDirty && !document.isLargeFile {
+            if let url = document.url { texts[url] = text(of: document) }
+        }
+        return texts
+    }
+
     @discardableResult
     func saveActive() -> Bool {
         guard let document = activeDocument else { return false }
@@ -213,7 +224,7 @@ extension TabsViewModel {
     /// a UTF-8 en vez de abortar en silencio, que era lo que pasaba antes: el
     /// guardado no hacía nada y el usuario creía que había guardado.
     private func encode(_ text: String, for document: Document) -> Data? {
-        if let data = text.data(using: document.encoding) {
+        if let data = encodeText(text, as: document.encoding, writesUTF16BOM: document.writesUTF16BOM) {
             return data
         }
 
@@ -221,8 +232,7 @@ extension TabsViewModel {
         let alert = NSAlert()
         alert.messageText = L("El texto no se puede guardar como \(previousName).")
         alert.informativeText = L("Tiene caracteres que ese encoding no representa. Guardarlo como UTF-8 los admite todos, pero cambia la codificación del archivo.")
-        alert.addButton(withTitle: L("Guardar como UTF-8"))
-        alert.addButton(withTitle: L("Cancelar"))
+        alert.addButtons(confirm: L("Guardar como UTF-8"))
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
 
         document.encoding = .utf8

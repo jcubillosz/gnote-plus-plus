@@ -101,8 +101,7 @@ func showHash(_ kind: HashKind, editor: ScintillaView) {
     let alert = NSAlert()
     alert.messageText = kind.title
     alert.informativeText = digest
-    alert.addButton(withTitle: L("Copiar"))
-    alert.addButton(withTitle: L("OK"))
+    alert.addButtons(confirm: L("Copiar"), cancel: L("OK"))
     if alert.runModal() == .alertFirstButtonReturn {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(digest, forType: .string)

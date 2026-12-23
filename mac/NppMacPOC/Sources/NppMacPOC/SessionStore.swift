@@ -181,10 +181,12 @@ enum SessionStore {
         var encoding = savedEncoding ?? .utf8
         var encodingName = tab.encodingName ?? "UTF-8"
         var detectedEOL: EOLMode?
+        var writesUTF16BOM = true
         if let url, let data = try? Data(contentsOf: url) {
             // Con conversión pendiente el disco sigue en la codificación original: se detecta.
-            if conversionTarget == nil, let savedEncoding, let decoded = String(data: data, encoding: savedEncoding) {
-                baseText = decoded
+            if conversionTarget == nil, let savedEncoding, let decoded = decodeText(data, as: savedEncoding) {
+                baseText = decoded.text
+                writesUTF16BOM = decoded.hasUTF16BOM
             } else {
                 let file = decodeWithDetectedEncoding(data)
                 baseText = file.text
@@ -217,6 +219,7 @@ enum SessionStore {
         ) else { return nil }
         document.forcedLanguageName = tab.forcedLanguageName
         document.backupFileName = backupFile
+        document.writesUTF16BOM = writesUTF16BOM
         if conversionTarget != nil {
             // El texto respaldado puede ser idéntico al del disco: sin la marca quedaría "guardada".
             document.pendingEncodingConversion = true
@@ -268,12 +271,6 @@ enum SessionStore {
         if let url = resolvedURL(from: bookmark), !url.pathComponents.contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) { return url }
         guard let path = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bookmark)?.path else { return nil }
         return URL(fileURLWithPath: path)
-    }
-
-    private static func stringEncoding(named name: String) -> String.Encoding? {
-        let cfEncoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
-        guard cfEncoding != kCFStringEncodingInvalidId else { return nil }
-        return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cfEncoding))
     }
 
     private static func resolvedURL(from bookmark: Data) -> URL? {

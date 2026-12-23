@@ -131,7 +131,7 @@ enum MermaidExport {
 /// lo que emite mermaid). Ventana fuera de pantalla: un WKWebView sin ventana no pinta y
 /// takeSnapshot devuelve una imagen vacía. Sin JavaScript, y el SVG va como <img>.
 @MainActor
-private final class PNGSnapshotter: NSObject, WKNavigationDelegate {
+final class PNGSnapshotter: NSObject, WKNavigationDelegate {
     private static var active: Set<PNGSnapshotter> = []
 
     private let window: NSWindow

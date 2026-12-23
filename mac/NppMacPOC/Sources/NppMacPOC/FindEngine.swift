@@ -11,14 +11,19 @@ func buildSearchFlags(_ find: FindViewModel) -> Int {
     return flags
 }
 
+/// Tope del resaltado, que se rehace en cada pausa al tipear; el contador muestra "+" si se corta.
+let maxHighlightedMatches = 100_000
+
 /// Busca `find.findText` en el rango [from, to) del documento. Devuelve el rango encontrado
 /// (start, end) o nil si no hay coincidencia. No modifica selección ni target fuera de la llamada.
+/// Deja en `find.regexProblem` por qué no se pudo buscar.
 private func search(editor: ScintillaView, find: FindViewModel, from: Int, to: Int) -> (start: Int, end: Int)? {
     guard !find.findText.isEmpty else { return nil }
     _ = ScintillaView.directCall(editor, message: SCI_SETSEARCHFLAGS, wParam: uptr_t(buildSearchFlags(find)), lParam: 0)
     _ = ScintillaView.directCall(editor, message: SCI_SETTARGETSTART, wParam: uptr_t(from), lParam: 0)
     _ = ScintillaView.directCall(editor, message: SCI_SETTARGETEND, wParam: uptr_t(to), lParam: 0)
 
+    _ = ScintillaView.directCall(editor, message: SCI_SETSTATUS, wParam: 0, lParam: 0)
     var foundStart: sptr_t = -1
     find.findText.withCString { cstr in
         foundStart = ScintillaView.directCall(
@@ -27,10 +32,39 @@ private func search(editor: ScintillaView, find: FindViewModel, from: Int, to: I
             lParam: sptr_t(bitPattern: UInt(bitPattern: cstr))
         )
     }
+    // Con una regex inválida Scintilla devuelve lo mismo que sin coincidencias; solo el estado los distingue.
+    let status = Int(ScintillaView.directCall(editor, message: SCI_GETSTATUS, wParam: 0, lParam: 0))
+    let problem = status == SC_STATUS_WARN_REGEX ? RegexProblem(rejectedPattern: find.findText) : nil
+    if find.regexProblem != problem { find.regexProblem = problem }
+    _ = ScintillaView.directCall(editor, message: SCI_SETSTATUS, wParam: 0, lParam: 0)
     guard foundStart >= 0 else { return nil }
     let start = Int(ScintillaView.directCall(editor, message: SCI_GETTARGETSTART, wParam: 0, lParam: 0))
     let end = Int(ScintillaView.directCall(editor, message: SCI_GETTARGETEND, wParam: 0, lParam: 0))
     return (start, end)
+}
+
+/// Entrega en orden, sin solaparse, las coincidencias de [from, limit) hasta que `body` devuelva
+/// false. Contar, resaltar, marcar y reemplazar pasan por acá para ver siempre las mismas.
+private func forEachMatch(editor: ScintillaView, find: FindViewModel, from: Int, to limit: Int,
+                          _ body: ((start: Int, end: Int)) -> Bool) {
+    var cursor = from
+    var previousEnd: Int?
+    while cursor <= limit, let match = search(editor: editor, find: find, from: cursor, to: limit) {
+        let isEmpty = match.start == match.end
+        // Una coincidencia vacía pegada a la anterior no cuenta: `.*` da una por línea, no dos.
+        if !(isEmpty && match.start == previousEnd) {
+            guard body(match) else { return }
+            previousEnd = match.end
+        }
+        if isEmpty {
+            // Avanza un carácter entero (no parte UTF-8 ni CRLF); al final del documento no avanza.
+            let next = Int(ScintillaView.directCall(editor, message: SCI_POSITIONAFTER, wParam: uptr_t(match.end), lParam: 0))
+            guard next > match.end else { return }
+            cursor = next
+        } else {
+            cursor = match.end
+        }
+    }
 }
 
 private func selectAndReveal(editor: ScintillaView, start: Int, end: Int) {
@@ -110,18 +144,14 @@ private func updateCurrentMatchIndex(editor: ScintillaView, find: FindViewModel)
     let docLength = Int(ScintillaView.directCall(editor, message: SCI_GETLENGTH, wParam: 0, lParam: 0))
     let selStart = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONSTART, wParam: 0, lParam: 0))
     let selEnd = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONEND, wParam: 0, lParam: 0))
-    var cursor = 0
     var ordinal = 0
-    while cursor <= selStart, let match = search(editor: editor, find: find, from: cursor, to: docLength) {
+    var current = 0
+    forEachMatch(editor: editor, find: find, from: 0, to: docLength) { match in
         ordinal += 1
-        if match.start == selStart, match.end == selEnd {
-            find.currentMatchIndex = ordinal
-            return
-        }
-        if match.start > selStart { break }
-        cursor = max(match.end, match.start + 1)
+        if match.start == selStart, match.end == selEnd { current = ordinal }
+        return match.start < selStart
     }
-    find.currentMatchIndex = 0
+    find.currentMatchIndex = current
 }
 
 /// Reemplaza la selección actual SOLO si coincide exactamente con una búsqueda de find.findText
@@ -151,47 +181,106 @@ func replaceCurrent(editor: ScintillaView, find: FindViewModel) {
     highlightAllMatches(editor: editor, find: find)
 }
 
-/// Recorre el documento reemplazando todas las coincidencias. Avanza el cursor de búsqueda por
-/// el largo del reemplazo (no del match original) para no reprocesar texto ya sustituido.
+/// Reemplaza todas las coincidencias en dos pasos: primero las ubica sobre el texto original y
+/// después reemplaza de la última a la primera. Reemplazar mientras se busca no sirve: cada borrado
+/// cambia el contexto de lo que sigue (`^a` → "" en "aaa" iría borrando toda la línea).
 func replaceAll(editor: ScintillaView, find: FindViewModel) {
     guard !find.findText.isEmpty else { return }
     let selStart = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONSTART, wParam: 0, lParam: 0))
     let selEnd = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONEND, wParam: 0, lParam: 0))
     let useSelection = find.inSelection && selStart < selEnd
-    var cursor = useSelection ? selStart : 0
-    // limit se ajusta tras cada reemplazo: el texto sustituido cambia el largo del rango buscado.
-    var limit = useSelection ? selEnd : Int(ScintillaView.directCall(editor, message: SCI_GETLENGTH, wParam: 0, lParam: 0))
-    var count = 0
-    let maxIterations = 100_000 // guarda contra loops infinitos en patrones regex degenerados
+    let from = useSelection ? selStart : 0
+    let limit = useSelection ? selEnd : Int(ScintillaView.directCall(editor, message: SCI_GETLENGTH, wParam: 0, lParam: 0))
+    let edits = plannedReplacements(editor: editor, find: find, from: from, to: limit)
 
     // Un solo paso de deshacer para todo el reemplazo (también si no hubo coincidencias).
     _ = ScintillaView.directCall(editor, message: SCI_BEGINUNDOACTION, wParam: 0, lParam: 0)
-    for _ in 0..<maxIterations {
-        guard cursor <= limit, let match = search(editor: editor, find: find, from: cursor, to: limit) else { break }
-
-        _ = ScintillaView.directCall(editor, message: SCI_SETTARGETSTART, wParam: uptr_t(match.start), lParam: 0)
-        _ = ScintillaView.directCall(editor, message: SCI_SETTARGETEND, wParam: uptr_t(match.end), lParam: 0)
-        var replacedLength = 0
-        find.replaceText.withCString { cstr in
-            let message = find.useRegex ? SCI_REPLACETARGETRE : SCI_REPLACETARGET
-            replacedLength = Int(ScintillaView.directCall(
-                editor, message: message,
-                wParam: uptr_t(find.replaceText.utf8.count),
-                lParam: sptr_t(bitPattern: UInt(bitPattern: cstr))
-            ))
+    var newLimit = limit
+    for edit in edits.reversed() {
+        _ = ScintillaView.directCall(editor, message: SCI_SETTARGETSTART, wParam: uptr_t(edit.start), lParam: 0)
+        _ = ScintillaView.directCall(editor, message: SCI_SETTARGETEND, wParam: uptr_t(edit.end), lParam: 0)
+        // SCI_REPLACETARGET y no la variante RE: los grupos ya están expandidos en `edit.text`.
+        edit.text.withUnsafeBufferPointer { buffer in
+            _ = ScintillaView.directCall(
+                editor, message: SCI_REPLACETARGET,
+                wParam: uptr_t(buffer.count),
+                lParam: sptr_t(bitPattern: UInt(bitPattern: buffer.baseAddress))
+            )
         }
-        count += 1
-        limit += replacedLength - (match.end - match.start)
-        cursor = match.start + max(replacedLength, 1) // +1 mínimo evita loop infinito en match vacío + reemplazo vacío
+        newLimit += edit.text.count - (edit.end - edit.start)
     }
     _ = ScintillaView.directCall(editor, message: SCI_ENDUNDOACTION, wParam: 0, lParam: 0)
 
     if useSelection {
-        _ = ScintillaView.directCall(editor, message: SCI_SETSEL, wParam: uptr_t(selStart), lParam: sptr_t(limit))
+        _ = ScintillaView.directCall(editor, message: SCI_SETSEL, wParam: uptr_t(selStart), lParam: sptr_t(newLimit))
     }
-    find.matchCount = count
-    find.currentMatchIndex = count > 0 ? 1 : 0
+    find.matchCount = edits.count
+    find.matchCountIsPartial = false
+    find.currentMatchIndex = edits.isEmpty ? 0 : 1
     highlightAllMatches(editor: editor, find: find)
+}
+
+/// Coincidencias en [from, limit), en orden y sin solaparse, cada una con su texto de reemplazo. Con
+/// regex los grupos solo se pueden leer justo después de cada búsqueda, por eso se expanden acá.
+private func plannedReplacements(editor: ScintillaView, find: FindViewModel, from: Int, to limit: Int) -> [(start: Int, end: Int, text: [UInt8])] {
+    let template = Array(find.replaceText.utf8)
+    var edits: [(start: Int, end: Int, text: [UInt8])] = []
+    forEachMatch(editor: editor, find: find, from: from, to: limit) { match in
+        let text = find.useRegex
+            ? expandRegexReplacement(template) { regexGroup($0, editor: editor, match: match) }
+            : template
+        edits.append((match.start, match.end, text))
+        return true
+    }
+    return edits
+}
+
+/// Texto del grupo `number` de la última búsqueda (0 = la coincidencia entera).
+private func regexGroup(_ number: Int, editor: ScintillaView, match: (start: Int, end: Int)) -> [UInt8] {
+    if number == 0 {
+        return (match.start..<match.end).map {
+            UInt8(truncatingIfNeeded: ScintillaView.directCall(editor, message: SCI_GETCHARAT, wParam: uptr_t($0), lParam: 0))
+        }
+    }
+    let length = Int(ScintillaView.directCall(editor, message: SCI_GETTAG, wParam: uptr_t(number), lParam: 0))
+    guard length > 0 else { return [] }
+    var buffer = [UInt8](repeating: 0, count: length + 1) // Scintilla escribe también el NUL final
+    buffer.withUnsafeMutableBufferPointer { pointer in
+        _ = ScintillaView.directCall(editor, message: SCI_GETTAG, wParam: uptr_t(number),
+                                     lParam: sptr_t(bitPattern: UInt(bitPattern: pointer.baseAddress)))
+    }
+    return Array(buffer.prefix(length))
+}
+
+/// Expande el texto de reemplazo con las reglas de SCI_REPLACETARGETRE, que es lo que usa "Reemplazar"
+/// de a uno: `\0`–`\9` grupos, `\a \b \f \n \r \t \v \\` escapes; cualquier otra `\` queda literal.
+func expandRegexReplacement(_ template: [UInt8], group: (Int) -> [UInt8]) -> [UInt8] {
+    let backslash = UInt8(ascii: "\\")
+    let escapes: [UInt8: UInt8] = [
+        UInt8(ascii: "a"): 0x07, UInt8(ascii: "b"): 0x08, UInt8(ascii: "f"): 0x0C, UInt8(ascii: "n"): 0x0A,
+        UInt8(ascii: "r"): 0x0D, UInt8(ascii: "t"): 0x09, UInt8(ascii: "v"): 0x0B, backslash: backslash
+    ]
+    var result: [UInt8] = []
+    var index = 0
+    while index < template.count {
+        let byte = template[index]
+        index += 1
+        guard byte == backslash, index < template.count else {
+            result.append(byte)
+            continue
+        }
+        let next = template[index]
+        if next >= UInt8(ascii: "0"), next <= UInt8(ascii: "9") {
+            result += group(Int(next - UInt8(ascii: "0")))
+            index += 1
+        } else if let escaped = escapes[next] {
+            result.append(escaped)
+            index += 1
+        } else {
+            result.append(backslash)
+        }
+    }
+    return result
 }
 
 /// Limpia y vuelve a pintar el indicador de highlight sobre TODAS las coincidencias actuales.
@@ -200,11 +289,13 @@ func highlightAllMatches(editor: ScintillaView, find: FindViewModel) {
     // Archivo grande: recorrer todo el documento por cada tecla no escala; buscar/reemplazar siguen.
     guard find.autoHighlightEnabled else {
         find.matchCount = 0
+        find.matchCountIsPartial = false
         find.currentMatchIndex = 0
         return
     }
     guard !find.findText.isEmpty else {
         find.matchCount = 0
+        find.matchCountIsPartial = false
         find.currentMatchIndex = 0
         return
     }
@@ -216,18 +307,20 @@ func highlightAllMatches(editor: ScintillaView, find: FindViewModel) {
     let selEnd = Int(ScintillaView.directCall(editor, message: SCI_GETSELECTIONEND, wParam: 0, lParam: 0))
     var selectionIsMatch = false
     var currentOrdinal = 0
-    var cursor = 0
     var count = 0
-    let maxIterations = 100_000
-
-    for _ in 0..<maxIterations {
-        guard cursor <= docLength, let match = search(editor: editor, find: find, from: cursor, to: docLength) else { break }
+    var isPartial = false
+    forEachMatch(editor: editor, find: find, from: 0, to: docLength) { match in
+        guard count < maxHighlightedMatches else {
+            isPartial = true
+            return false
+        }
         _ = ScintillaView.directCall(editor, message: SCI_INDICATORFILLRANGE, wParam: uptr_t(match.start), lParam: sptr_t(match.end - match.start))
         count += 1
         if match.start == selStart, match.end == selEnd { selectionIsMatch = true; currentOrdinal = count }
-        cursor = max(match.end, match.start + 1) // +1 mínimo evita loop infinito en match vacío
+        return true
     }
 
+    find.matchCountIsPartial = isPartial
     find.matchCount = count
     find.currentMatchIndex = currentOrdinal
 
@@ -254,10 +347,8 @@ func markAllMatches(editor: ScintillaView, find: FindViewModel, bookmarkLines: B
     guard !find.findText.isEmpty else { return 0 }
     let docLength = Int(ScintillaView.directCall(editor, message: SCI_GETLENGTH, wParam: 0, lParam: 0))
     _ = ScintillaView.directCall(editor, message: SCI_SETINDICATORCURRENT, wParam: uptr_t(INDICATOR_MARK), lParam: 0)
-    var cursor = 0
     var count = 0
-    for _ in 0..<100_000 {
-        guard cursor <= docLength, let match = search(editor: editor, find: find, from: cursor, to: docLength) else { break }
+    forEachMatch(editor: editor, find: find, from: 0, to: docLength) { match in
         if match.end > match.start {
             _ = ScintillaView.directCall(editor, message: SCI_INDICATORFILLRANGE, wParam: uptr_t(match.start), lParam: sptr_t(match.end - match.start))
         }
@@ -266,7 +357,7 @@ func markAllMatches(editor: ScintillaView, find: FindViewModel, bookmarkLines: B
             _ = ScintillaView.directCall(editor, message: SCI_MARKERADD, wParam: uptr_t(line), lParam: sptr_t(MARKER_BOOKMARK))
         }
         count += 1
-        cursor = max(match.end, match.start + 1)
+        return true
     }
     return count
 }

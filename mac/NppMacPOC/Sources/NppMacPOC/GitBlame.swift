@@ -140,7 +140,7 @@ final class GitBlame {
             // Si el cursor se movió o cambió la pestaña, ese caretMoved ya agendó lo suyo: re-mostrar
             // acá borraría la anotación de la pestaña activa.
             guard self.requests.removeValue(forKey: path) == self.generation,
-                  self.call(editor, SCI_GETDOCPOINTER) == document.pointer else { return }
+                  call(editor, SCI_GETDOCPOINTER) == document.pointer else { return }
             self.show(document: document, editor: editor)
         }
         GitTool.repoRoot(for: url.deletingLastPathComponent()) { root in
@@ -165,7 +165,4 @@ final class GitBlame {
         }
     }
 
-    private func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
 }

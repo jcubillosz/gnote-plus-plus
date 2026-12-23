@@ -44,8 +44,7 @@ func goToLine(editor: ScintillaView) {
 
     let alert = NSAlert()
     alert.messageText = L("Ir a la línea")
-    alert.addButton(withTitle: L("OK"))
-    alert.addButton(withTitle: L("Cancelar"))
+    alert.addButtons(confirm: L("OK"))
     alert.accessoryView = container
     updateInformativeText(alert)
 

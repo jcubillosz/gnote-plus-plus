@@ -10,8 +10,9 @@ import Foundation
 // BEGIN-PURE
 /// `-c` que anulan todo lo que git podría ejecutar en los comandos que usa la app (status,
 /// show, blame, rev-parse). `configKeys` = salida de `git config -l -z --name-only` (claves en
-/// minúscula salvo la subsección). Los hooks, el pager, el editor, credential/ssh no se tocan:
-/// ninguno de esos comandos los usa (sin red, sin TTY, sin escritura de refs).
+/// minúscula salvo la subsección). Los hooks, el pager y el editor no se tocan: ninguno de esos
+/// comandos los usa (sin TTY, sin escritura de refs). La red se corta en `GitTool.environment` y los
+/// submódulos, que tienen configuración propia, con `--ignore-submodules=dirty` en el `status`.
 func gitSafetyArguments(configKeys: [String]) -> [String] {
     var args = ["-c", "core.fsmonitor=false"]
     var filters: [String] = []

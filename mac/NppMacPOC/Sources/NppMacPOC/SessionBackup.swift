@@ -78,14 +78,14 @@ enum SessionBackup {
         backupSetChanged = true
         let url = directory.appendingPathComponent(name)
         queue.async {
-            failedWrites.remove(name)
+            failedWrites.forget(name)
             try? FileManager.default.removeItem(at: url)
         }
     }
 
     static func deleteAll() {
         deleteOrphans(referenced: [])
-        queue.sync { failedWrites.removeAll() }
+        queue.sync { failedWrites = BackupFailureTracker() }
     }
 
     /// Borra los respaldos que ninguna pestaña restaurada referencia (sesión vieja, pestaña
@@ -115,7 +115,7 @@ enum SessionBackup {
 
     /// Nombres cuya última escritura falló. Solo se toca desde `queue`; una escritura exitosa
     /// posterior del mismo archivo (o su borrado) lo saca.
-    private static var failedWrites: Set<String> = []
+    private static var failedWrites = BackupFailureTracker()
     /// Se creó o borró algún respaldo desde el último guardado de sesión. Solo hilo principal.
     private static var backupSetChanged = false
 
@@ -150,13 +150,23 @@ enum SessionBackup {
         }
         let url = directory.appendingPathComponent(name)
         let data = Data(text.utf8)
-        let write = {
+        let write = { () -> Bool in
             do {
                 try data.write(to: url, options: .atomic)
-                failedWrites.remove(name)
+                _ = failedWrites.record(name: name, succeeded: true)
                 return true
             } catch {
-                failedWrites.insert(name)
+                let shouldNotify = failedWrites.record(name: name, succeeded: false)
+                // Al cerrar (sincrónico) ⌘Q ya pregunta por lo que no se pudo respaldar.
+                if !synchronous {
+                    DispatchQueue.main.async {
+                        document.backupPending = true // se reintenta en el próximo tick
+                        if shouldNotify {
+                            presentAlert(L("No se pudo respaldar el trabajo sin guardar."),
+                                         detail: L("Guarda tus documentos. GNote++ lo seguirá intentando.") + "\n\n" + error.localizedDescription)
+                        }
+                    }
+                }
                 return false
             }
         }
@@ -167,6 +177,21 @@ enum SessionBackup {
 }
 
 // BEGIN-PURE
+/// Respaldos cuya última escritura falló.
+struct BackupFailureTracker {
+    private var failing: Set<String> = []
+    var isEmpty: Bool { failing.isEmpty }
+
+    /// true si hay que avisar: es el primer fallo desde la última vez que todo estaba bien.
+    mutating func record(name: String, succeeded: Bool) -> Bool {
+        let wasFine = failing.isEmpty
+        if succeeded { failing.remove(name) } else { failing.insert(name) }
+        return !succeeded && wasFine
+    }
+
+    mutating func forget(_ name: String) { failing.remove(name) }
+}
+
 func shouldBackup(isLargeFile: Bool) -> Bool { !isLargeFile }
 
 struct QuitPlan<T> {

@@ -348,18 +348,16 @@ struct ScintillaEditorView: NSViewRepresentable {
             let selStart = ScintillaView.directCall(editor, message: SCI_GETSELECTIONSTART, wParam: 0, lParam: 0)
             let selEnd = ScintillaView.directCall(editor, message: SCI_GETSELECTIONEND, wParam: 0, lParam: 0)
 
-            statusBar.line = Int(line) + 1
-            statusBar.column = Int(column) + 1
-
+            var charCount = 0
+            var lineCount = 0
             if selEnd > selStart {
                 let selStartLine = ScintillaView.directCall(editor, message: SCI_LINEFROMPOSITION, wParam: UInt(selStart), lParam: 0)
                 let selEndLine = ScintillaView.directCall(editor, message: SCI_LINEFROMPOSITION, wParam: UInt(selEnd), lParam: 0)
-                statusBar.selectionCharCount = Int(selEnd - selStart)
-                statusBar.selectionLineCount = Int(selEndLine - selStartLine) + 1
-            } else {
-                statusBar.selectionCharCount = 0
-                statusBar.selectionLineCount = 0
+                charCount = Int(selEnd - selStart)
+                lineCount = Int(selEndLine - selStartLine) + 1
             }
+            statusBar.updateCaret(line: Int(line) + 1, column: Int(column) + 1,
+                                  selectionCharCount: charCount, selectionLineCount: lineCount)
         }
     }
 }

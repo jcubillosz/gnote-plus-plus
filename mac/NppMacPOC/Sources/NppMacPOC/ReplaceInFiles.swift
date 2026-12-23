@@ -57,8 +57,7 @@ extension TabsViewModel {
             detail += "\n\n" + L("Se omitirán:") + "\n" + skipLines(plan.omitted).joined(separator: "\n")
         }
         alert.informativeText = detail
-        alert.addButton(withTitle: L("Reemplazar"))
-        alert.addButton(withTitle: L("Cancelar"))
+        alert.addButtons(confirm: L("Reemplazar"), destructive: closedFiles > 0)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         var skipped = replaceInOpenDocuments(plan, regex: regex, template: template)

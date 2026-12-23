@@ -13,8 +13,6 @@ func indentLevels(lines: [String], skip: (_ line: Int, _ column: Int) -> Bool, f
     }
 }
 
-private func isBlankLine(_ s: String) -> Bool { s.utf8.allSatisfy { $0 == 0x20 || $0 == 0x09 } }
-
 /// Límite heurístico aceptado: una línea intermedia de un comentario de bloque o heredoc que
 /// empieza en la col. 0 con `#`, `//` o un string cerrado puede juzgarse comentario de línea o
 /// string cerrado, y entonces la línea siguiente se reindenta.

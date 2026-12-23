@@ -161,10 +161,10 @@ struct ContentView: View {
             onCopy: { tabs.copyItem(at: $0, toFolder: $1) },
             outline: outline, statusBar: tabs.statusBar, onJumpToLine: { jumpToOutlineLine($0) },
             findInFiles: tabs.findInFiles,
-            findOverrides: { unsavedActiveText() },
+            findOverrides: { tabs.unsavedTexts() },
             onOpenMatch: { url, line, byteStart, byteLength in openFindMatch(url: url, line: line, byteStart: byteStart, byteLength: byteLength) },
             onOpenDocumentMatch: { id, line, byteStart, byteLength in openDocumentMatch(id: id, line: line, byteStart: byteStart, byteLength: byteLength) },
-            onReplaceInFiles: { tabs.confirmAndReplaceInFiles(rerun: { tabs.findInFiles.search(in: $0, overrides: unsavedActiveText()) }) })
+            onReplaceInFiles: { tabs.confirmAndReplaceInFiles(rerun: { tabs.findInFiles.search(in: $0, overrides: tabs.unsavedTexts()) }) })
         } detail: {
             VStack(spacing: 0) {
                 // Prioridad de layout: el editor es flexible y nunca debe comprimir la barra
@@ -745,14 +745,6 @@ struct ContentView: View {
         }
     }
 
-    /// Para Buscar en archivos: si el documento activo tiene cambios sin guardar, se busca en
-    /// su texto actual (el editor es uno solo: de los inactivos solo se tiene la versión de disco).
-    private func unsavedActiveText() -> [URL: String] {
-        tabs.syncDirtyFlagOfActiveDocument()
-        guard let document = tabs.activeDocument, document.isDirty, let url = document.url else { return [:] }
-        return [url: currentText(tabs.editor)]
-    }
-
     /// Click en un resultado de Buscar en archivos: abre (o activa) el archivo y selecciona la
     /// coincidencia. Diferido un ciclo porque open(url:) cambia de documento y SwiftUI
     /// reconstruye la vista del editor en el mismo pase.
@@ -798,9 +790,6 @@ struct ContentView: View {
         }
     }
 
-    /// Pulso breve del ícono de candado ante SCN_MODIFYATTEMPTRO. Reinicia el valor de
-    /// partida en cada llamada (en vez de encadenar animaciones) para que escribir
-    /// repetido sobre un documento bloqueado reinicie el pulso en curso, no lo acumule.
     /// Resuelve los NSItemProvider del .onDrop (asíncrono, uno por ítem arrastrado) a URLs
     /// y los procesa en main. Devuelve true si al menos hay un provider de tipo fileURL,
     /// como pide la firma de .onDrop — la resolución real llega después, por callback.
@@ -841,6 +830,9 @@ struct ContentView: View {
         }
     }
 
+    /// Pulso breve del ícono de candado ante SCN_MODIFYATTEMPTRO. Reinicia el valor de
+    /// partida en cada llamada (en vez de encadenar animaciones) para que escribir
+    /// repetido sobre un documento bloqueado reinicie el pulso en curso, no lo acumule.
     private func pulseLock() {
         lockPulseScale = 1.4
         withAnimation(.easeOut(duration: 0.4)) {

@@ -30,17 +30,35 @@ struct DecodedFile {
     let eol: EOLMode
 }
 
+/// `text` sin el BOM de UTF-16, que se informa aparte: guardar tiene que reponerlo igual.
+func decodeText(_ data: Data, as encoding: String.Encoding) -> (text: String, hasUTF16BOM: Bool)? {
+    let hasBOM = utf16BOM(for: encoding).map { data.starts(with: $0) } ?? false
+    guard let text = String(data: hasBOM ? data.dropFirst(2) : data, encoding: encoding) else { return nil }
+    return (text, hasBOM)
+}
+
+/// nil si `encoding` no puede representar el texto. Foundation no escribe BOM en UTF-16LE/BE, y sin
+/// él uchardet no reconoce el archivo al volver a abrirlo.
+func encodeText(_ text: String, as encoding: String.Encoding, writesUTF16BOM: Bool) -> Data? {
+    guard let data = text.data(using: encoding) else { return nil }
+    guard writesUTF16BOM, let bom = utf16BOM(for: encoding) else { return data }
+    return Data(bom) + data
+}
+
+private func utf16BOM(for encoding: String.Encoding) -> [UInt8]? {
+    switch encoding {
+    case .utf16LittleEndian: return [0xFF, 0xFE]
+    case .utf16BigEndian: return [0xFE, 0xFF]
+    default: return nil
+    }
+}
+
 // Detección de encoding vía uchardet real (PowerEditor/src/uchardet, portado sin cambios de lógica).
 //
-// Limitación conocida — el BOM no se maneja todavía:
-//  - UTF-8 con BOM: Foundation no lo saca al decodificar, así que el U+FEFF queda
-//    como un carácter editable en la posición 0 (Ln 1 Col 1 es en realidad la
-//    columna 2) y se puede borrar sin querer. El round-trip de bytes igual da
-//    igual porque al codificar se vuelve a emitir.
-//  - UTF-16: Foundation sí saca el BOM al decodificar y agrega uno al codificar,
-//    pero no preserva el endianness, así que un archivo UTF-16BE se guarda como
-//    UTF-16LE. El contenido sobrevive; los bytes no.
-// Resolverlo requiere guardar el BOM aparte del texto, y es su propio paso.
+// Limitación conocida — el BOM de UTF-8: Foundation no lo saca al decodificar, así que el U+FEFF
+// queda como un carácter editable en la posición 0 (Ln 1 Col 1 es en realidad la columna 2) y se
+// puede borrar sin querer. El round-trip de bytes igual funciona porque al codificar se vuelve a
+// emitir. El de UTF-16 sí se maneja aparte (decodeText/encodeText).
 func decodeWithDetectedEncoding(_ data: Data, sampleLimit: Int? = nil) -> DecodedFile {
     let handle = uchardet_new()
     defer { uchardet_delete(handle) }
@@ -69,6 +87,14 @@ func decodeWithDetectedEncoding(_ data: Data, sampleLimit: Int? = nil) -> Decode
         }
         return decoded(String(decoding: data, as: UTF8.self), .utf8, "UTF-8",
                        note: L("No se pudo determinar el encoding; se forzó UTF-8 reemplazando los bytes inválidos."))
+    }
+
+    // uchardet dice "UTF-16" a secas, solo por el BOM. Con esa codificación Foundation escribe siempre
+    // little endian; con la explícita el archivo conserva su orden de bytes.
+    if charsetName == "UTF-16" {
+        let (encoding, name): (String.Encoding, String) = data.starts(with: [0xFE, 0xFF])
+            ? (.utf16BigEndian, "UTF-16BE") : (.utf16LittleEndian, "UTF-16LE")
+        if let result = decodeText(data, as: encoding) { return decoded(result.text, encoding, name, note: nil) }
     }
 
     let cfEncoding = CFStringConvertIANACharSetNameToEncoding(charsetName as CFString)

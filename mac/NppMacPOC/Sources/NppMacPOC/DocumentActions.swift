@@ -43,13 +43,34 @@ struct DocumentActions {
         printHTML(doc.html, jobTitle: doc.title, bodyFontSize: printBodyFontSize(preferences: preferences))
     }
 
+    /// Imprimir y exportar usan los diagramas en claro, y la vista previa en oscuro no los dibujó:
+    /// armar el HTML los encola y `action` corre cuando están. Sin esperar saldría su código.
+    private func whenDiagramsAreReady(_ action: @escaping () -> Void) {
+        guard let document = tabs.activeDocument, tabs.activeDocumentIsMarkdown else { return action() }
+        _ = documentHTML(rendered: true)
+        let tabs = self.tabs
+        MainActor.assumeIsolated {
+            MermaidRenderer.shared.whenIdle {
+                if tabs.activeDocument === document { action() }
+            }
+        }
+    }
+
     func printMarkdownPreview() {
+        whenDiagramsAreReady { printRenderedMarkdown() }
+    }
+
+    private func printRenderedMarkdown() {
         guard let doc = documentHTML(rendered: true) else { return }
         let baseURL = tabs.activeDocument?.url?.deletingLastPathComponent()
         printMarkdownHTML(doc.html, baseURL: baseURL, jobTitle: doc.title)
     }
 
     func export(asPDF: Bool) {
+        whenDiagramsAreReady { writeExport(asPDF: asPDF) }
+    }
+
+    private func writeExport(asPDF: Bool) {
         guard let document = tabs.activeDocument else { return }
         // Un .md se exporta renderizado; cualquier otro archivo, con su coloreado.
         guard let doc = documentHTML(rendered: tabs.activeDocumentIsMarkdown) else { return }
@@ -161,4 +182,18 @@ func presentAlert(_ message: String, detail: String) {
     alert.informativeText = detail
     alert.addButton(withTitle: L("OK"))
     alert.runModal()
+}
+
+extension NSAlert {
+    /// Confirmar + cancelar, siempre con Escape en cancelar: NSAlert solo lo asigna a un botón
+    /// titulado "Cancel", no en español. `destructive` (pierde trabajo o no se puede deshacer): Enter
+    /// no confirma, hay que elegir el botón.
+    func addButtons(confirm: String, cancel: String = L("Cancelar"), destructive: Bool = false) {
+        let confirmButton = addButton(withTitle: confirm)
+        if destructive {
+            confirmButton.keyEquivalent = ""
+            confirmButton.hasDestructiveAction = true
+        }
+        addButton(withTitle: cancel).keyEquivalent = "\u{1b}"
+    }
 }

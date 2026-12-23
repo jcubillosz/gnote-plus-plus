@@ -185,9 +185,6 @@ final class GitGutter {
         }
     }
 
-    private func call(_ editor: ScintillaView, _ message: UInt32, _ wParam: Int = 0, _ lParam: Int = 0) -> Int {
-        Int(ScintillaView.directCall(editor, message: message, wParam: uptr_t(bitPattern: wParam), lParam: sptr_t(lParam)))
-    }
 }
 
 /// Un BOM al principio (de la base o del documento) haría distinta la primera línea.

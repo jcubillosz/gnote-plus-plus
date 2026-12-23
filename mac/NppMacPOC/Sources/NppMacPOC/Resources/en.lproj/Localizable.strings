@@ -698,7 +698,7 @@
 "Ninguna" = "None";
 "Quitar" = "Remove";
 "En estas carpetas los formateadores pueden ejecutar las herramientas que trae el proyecto (por ejemplo node_modules/.bin/prettier). Se agregan desde el aviso al formatear." = "In these folders, formatters may run the tools the project ships (for example node_modules/.bin/prettier). Folders are added from the prompt shown when formatting.";
-"Esta carpeta tiene configuración de prettier, que puede ejecutar código del proyecto." = "This folder has a prettier configuration, which can run code from the project.";
+"Esta carpeta tiene configuración de %@, que puede ejecutar código del proyecto." = "This folder has a %@ configuration, which can run code from the project.";
 "Formatear sin la configuración del proyecto" = "Format Without the Project Configuration";
 "Buscar actualizaciones…" = "Check for Updates…";
 "Actualizaciones" = "Updates";
@@ -742,3 +742,10 @@
 "Abrir de todas formas" = "Open anyway";
 "Desactivado en archivos grandes" = "Disabled for large files";
 "Archivo grande: sin conteo automático de coincidencias" = "Large file: no automatic match count";
+"Regex no válida" = "Invalid regex";
+"Regex no admitida" = "Unsupported regex";
+"Esta barra no admite lookbehind ni grupos con nombre. Buscar en archivos sí." = "This bar does not support lookbehind or named groups. Find in Files does.";
+"No se pudo respaldar el trabajo sin guardar." = "Could not back up your unsaved work.";
+"Guarda tus documentos. GNote++ lo seguirá intentando." = "Save your documents. GNote++ will keep trying.";
+"El diagrama tardó demasiado en dibujarse." = "The diagram took too long to draw.";
+"El diagrama hizo fallar a Mermaid." = "The diagram made Mermaid crash.";

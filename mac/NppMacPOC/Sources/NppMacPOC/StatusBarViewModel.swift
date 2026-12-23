@@ -19,6 +19,15 @@ final class StatusBarViewModel: ObservableObject {
     @Published var isLargeFile = false
     weak var editorRef: ScintillaView?
 
+    /// Llega con cada SCN_UPDATEUI (también al scrollear): asignar sin comparar publicaría cuatro
+    /// veces aunque nada cambie.
+    func updateCaret(line: Int, column: Int, selectionCharCount: Int, selectionLineCount: Int) {
+        if self.line != line { self.line = line }
+        if self.column != column { self.column = column }
+        if self.selectionCharCount != selectionCharCount { self.selectionCharCount = selectionCharCount }
+        if self.selectionLineCount != selectionLineCount { self.selectionLineCount = selectionLineCount }
+    }
+
     func reset() {
         line = 1
         column = 1

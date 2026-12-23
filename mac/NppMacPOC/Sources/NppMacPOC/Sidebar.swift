@@ -15,10 +15,11 @@ struct SidebarView: View {
     let onCopy: (URL, URL) -> URL?
     // Observados directo: ObservableObjects anidados en TabsViewModel (ver CLAUDE.md).
     @ObservedObject var outline: OutlineViewModel
-    @ObservedObject var statusBar: StatusBarViewModel
+    /// Sin observar acá: cambia con cada movimiento del cursor y solo le importa a OutlineSectionView.
+    let statusBar: StatusBarViewModel
     /// Click en un título del esquema: línea 0-based del documento activo.
     let onJumpToLine: (Int) -> Void
-    @ObservedObject var findInFiles: FindInFilesViewModel
+    let findInFiles: FindInFilesViewModel
     /// Texto actual de documentos abiertos con cambios sin guardar (Buscar en archivos).
     let findOverrides: () -> [URL: String]
     let onOpenMatch: (URL, Int, Int, Int) -> Void
@@ -125,11 +126,11 @@ struct SidebarView: View {
     }
 
     /// Filas visibles en orden: la raíz siempre desplegada y cada carpeta según
-    /// expandedFolders. `children` relee el disco, igual que con OutlineGroup.
+    /// expandedFolders.
     private func visibleRows(_ node: FileNode, depth: Int) -> [(node: FileNode, depth: Int)] {
         var rows = [(node: node, depth: depth)]
         guard depth == 0 || expandedFolders.contains(node.id) else { return rows }
-        for child in node.children ?? [] {
+        for child in fileTree.children(of: node) {
             rows += visibleRows(child, depth: depth + 1)
         }
         return rows
